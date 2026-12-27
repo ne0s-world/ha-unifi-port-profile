@@ -18,10 +18,9 @@ from custom_components.unifi_port_profile.errors import MfaRequiredError
 from custom_components.unifi_port_profile.policy import Endpoint
 from custom_components.unifi_port_profile.tls import ServerCertificate
 
-from .conftest import Identity, state
+from .conftest import PORT_2, PORT_3, PORT_4, UNIQUE_ID, Identity, state
 from .fake_controller import (
     CLIENT_IP,
-    CONTROLLER_ID,
     GATEWAY_IP,
     PASSWORD,
     PROFILE_ALL,
@@ -34,11 +33,7 @@ from .fake_controller import (
 )
 from .flows import TRANSLATIONS, Dialog
 
-PORT_2 = f"{SWITCH_MAC}_2"
-PORT_3 = f"{SWITCH_MAC}_3"
-PORT_4 = f"{SWITCH_MAC}_4"
 ALL_PROFILES = [PROFILE_ALL, PROFILE_IOT, PROFILE_GUEST]
-UNIQUE_ID = f"{CONTROLLER_ID}_default"
 
 pytestmark = pytest.mark.usefixtures(
     "enable_custom_integrations", "allow_rejected_handshakes"
@@ -58,32 +53,6 @@ def addresses() -> Generator[dict[Endpoint, frozenset[str]]]:
 
     with patch.object(connection, "async_get_addresses", get):
         yield result
-
-
-@pytest.fixture
-def credentials(address: tuple[str, int]) -> dict[str, Any]:
-    """Return valid input for the connection form."""
-    host, port = address
-    return {"host": host, "port": port, "username": USERNAME, "password": PASSWORD}
-
-
-@pytest.fixture
-def entry(
-    hass: HomeAssistant, credentials: dict[str, Any], identity: Identity
-) -> MockConfigEntry:
-    """Return an entry that is set up but not loaded."""
-    result = MockConfigEntry(
-        domain=DOMAIN,
-        unique_id=UNIQUE_ID,
-        data=credentials | {"site": "default", "certificate": identity.pem},
-        options={
-            "ports": {PORT_2: [PROFILE_ALL, PROFILE_IOT]},
-            "management": {},
-            "released": [],
-        },
-    )
-    result.add_to_hass(hass)
-    return result
 
 
 @pytest.fixture

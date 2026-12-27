@@ -29,7 +29,7 @@ from homeassistant.helpers.selector import (
 from yarl import URL
 
 from .connection import async_load_inventory, async_temporary_api
-from .const import CONF_CERTIFICATE, CONF_SITE, DEFAULT_PORT, DOMAIN
+from .const import CONF_CERTIFICATE, CONF_SITE, DEFAULT_PORT, DOMAIN, OFFICIAL_DOMAIN
 from .errors import (
     AuthenticationError,
     CannotConnectError,
@@ -46,8 +46,6 @@ from .models import Site, entry_unique_id
 from .policy import unique_labels
 from .selection import Selection
 from .tls import ServerCertificate, async_fetch_certificate
-
-OFFICIAL_DOMAIN = "unifi"
 
 _ENTRY = "entry"
 

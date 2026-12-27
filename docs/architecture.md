@@ -13,10 +13,11 @@
 | `connection.py` | Sessions and login for config entry data | done |
 | `config_flow.py` | Setup, reauthentication, reconfiguration | done |
 | `flow_selection.py` | Port and profile steps shared by setup and options | done |
-| `__init__.py` | Loading and unloading of config entries | connects only |
+| `__init__.py` | Loading and unloading of config entries | done |
 | `writer.py` | Lock, fresh read, validation, single write, verification | planned |
-| `coordinator.py` | Polling and availability | planned |
-| `select.py`, `diagnostics.py` | Entities and redacted diagnostics | planned |
+| `coordinator.py` | Login, polling every 30 seconds, mapping of errors | done |
+| `select.py` | Entities, link to the official device | read-only so far |
+| `diagnostics.py` | Redacted diagnostics | planned |
 
 ## Principles
 
@@ -24,6 +25,10 @@
   the policy refuses such ports.
 - A port listed twice is left out instead of guessed.
 - Entities show controller data that was read back, never a requested value.
+- An entity is unavailable if the controller cannot be read, or if its switch is
+  offline or missing. It is unknown if the port has no profile or a deleted one.
+- A profile that is not allowed is listed as an option while it is assigned,
+  because Home Assistant could not show it otherwise.
 - Each config entry uses its own HTTP session. aiounifi clears the cookies of
   the host, which would log out the official integration on a shared one.
 

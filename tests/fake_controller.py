@@ -123,6 +123,8 @@ class FakeController:
 
     unifi_os: bool = True
     read_only: bool = False
+    denied: bool = False
+    """Whether the account lost all permissions."""
     controller_id: str | None = CONTROLLER_ID
     sites: dict[str, str] = field(default_factory=lambda: {"default": "Synthetic Site"})
     """Descriptions by short name. All sites have the same content."""
@@ -275,6 +277,8 @@ class FakeController:
         )
 
     def _api(self, method: str, path: str, body: Any) -> web.Response:
+        if self.denied:
+            return self._error("api.err.NoPermission", 403)
         for name in self.sites:
             if path.startswith(f"/s/{name}/"):
                 path = path.replace(f"/s/{name}/", "/s/default/", 1)

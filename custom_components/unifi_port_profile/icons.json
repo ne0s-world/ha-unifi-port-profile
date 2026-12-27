@@ -1,0 +1,9 @@
+{
+  "entity": {
+    "select": {
+      "port_profile": {
+        "default": "mdi:ethernet"
+      }
+    }
+  }
+}

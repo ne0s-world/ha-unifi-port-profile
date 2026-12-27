@@ -259,14 +259,30 @@
     "certificate_changed": {
       "message": "Dem Zertifikat des Controllers wird nicht vertraut. Falls du es ersetzt hast, bestätige das neue über „Neu konfigurieren“."
     },
+    "changing_not_available": {
+      "message": "Diese Version kann Profile nur anzeigen. Das Ändern folgt in einer späteren Version."
+    },
     "different_controller": {
       "message": "Die Adresse führt zu einem anderen Controller oder Standort als dem eingerichteten."
     },
     "invalid_auth": {
       "message": "Der Controller hat die gespeicherten Zugangsdaten abgelehnt."
     },
+    "invalid_response": {
+      "message": "Der Controller hat unerwartet geantwortet."
+    },
+    "no_permission": {
+      "message": "Das Konto darf diesen Standort nicht lesen."
+    },
     "rate_limited": {
       "message": "Der Controller sperrt Anmeldungen gerade nach zu vielen Versuchen."
+    }
+  },
+  "entity": {
+    "select": {
+      "port_profile": {
+        "name": "Profil Port {port}"
+      }
     }
   }
 }

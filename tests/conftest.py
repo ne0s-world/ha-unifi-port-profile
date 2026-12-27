@@ -16,12 +16,27 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.unifi_port_profile.api import ConnectionSettings, UnifiApi
+from custom_components.unifi_port_profile.const import DOMAIN
 from custom_components.unifi_port_profile.guard import session_options
 from custom_components.unifi_port_profile.tls import create_pinned_context
 
-from .fake_controller import PASSWORD, USERNAME, FakeController
+from .fake_controller import (
+    CONTROLLER_ID,
+    PASSWORD,
+    PROFILE_ALL,
+    PROFILE_IOT,
+    SWITCH_MAC,
+    USERNAME,
+    FakeController,
+)
+
+PORT_2 = f"{SWITCH_MAC}_2"
+PORT_3 = f"{SWITCH_MAC}_3"
+PORT_4 = f"{SWITCH_MAC}_4"
+UNIQUE_ID = f"{CONTROLLER_ID}_default"
 
 
 @dataclass(frozen=True)
@@ -109,6 +124,32 @@ def allow_rejected_handshakes(hass: HomeAssistant) -> None:
             handler(loop, context)
 
     hass.loop.set_exception_handler(handle)
+
+
+@pytest.fixture
+def credentials(address: tuple[str, int]) -> dict[str, Any]:
+    """Return valid input for the connection form."""
+    host, port = address
+    return {"host": host, "port": port, "username": USERNAME, "password": PASSWORD}
+
+
+@pytest.fixture
+def entry(
+    hass: HomeAssistant, credentials: dict[str, Any], identity: Identity
+) -> MockConfigEntry:
+    """Return an entry that is set up but not loaded."""
+    result = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=UNIQUE_ID,
+        data=credentials | {"site": "default", "certificate": identity.pem},
+        options={
+            "ports": {PORT_2: [PROFILE_ALL, PROFILE_IOT]},
+            "management": {},
+            "released": [],
+        },
+    )
+    result.add_to_hass(hass)
+    return result
 
 
 def state(entry: ConfigEntry) -> ConfigEntryState:

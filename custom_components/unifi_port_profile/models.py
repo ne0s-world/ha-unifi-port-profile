@@ -166,7 +166,13 @@ class Port:
 
     @property
     def profile_id(self) -> str | None:
-        """Return the assigned profile, preferring the configuration."""
+        """Return the assigned profile, preferring the configuration.
+
+        With settings of its own the port has no profile, even if the port table
+        still reports the one it had before.
+        """
+        if self.has_direct_settings:
+            return self.override_profile_id
         return self.override_profile_id or self.reported_profile_id
 
     @classmethod

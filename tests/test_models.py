@@ -126,6 +126,12 @@ def test_port_without_profile() -> None:
     assert port.has_override
 
 
+def test_port_with_direct_settings_has_no_profile() -> None:
+    """A profile the port table still reports is outdated."""
+    port = Port.from_raw(1, {"portconf_id": "old"}, {"forward": "native"})
+    assert port.profile_id is None
+
+
 def test_profile_and_site_need_an_identity() -> None:
     """Names are optional, identities are not."""
     assert PortProfile.from_raw({"name": "x"}) is None

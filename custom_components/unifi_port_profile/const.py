@@ -3,6 +3,7 @@
 import logging
 
 DOMAIN = "unifi_port_profile"
+OFFICIAL_DOMAIN = "unifi"
 
 LOGGER = logging.getLogger(__package__)
 

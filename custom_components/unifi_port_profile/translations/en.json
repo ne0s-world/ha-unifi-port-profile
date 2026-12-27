@@ -259,14 +259,30 @@
     "certificate_changed": {
       "message": "The certificate of the controller is not trusted. If you replaced it, confirm the new one by reconfiguring the integration."
     },
+    "changing_not_available": {
+      "message": "This version can only display profiles. Changing them follows in a later version."
+    },
     "different_controller": {
       "message": "The address leads to a different controller or site than the one that was set up."
     },
     "invalid_auth": {
       "message": "The controller rejected the stored credentials."
     },
+    "invalid_response": {
+      "message": "The controller sent an unexpected answer."
+    },
+    "no_permission": {
+      "message": "The account may not read this site."
+    },
     "rate_limited": {
       "message": "The controller currently blocks logins after too many attempts."
+    }
+  },
+  "entity": {
+    "select": {
+      "port_profile": {
+        "name": "Port {port} profile"
+      }
     }
   }
 }

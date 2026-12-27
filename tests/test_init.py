@@ -1,42 +1,24 @@
 """Tests for loading and unloading config entries."""
 
 from typing import Any
+from unittest.mock import patch
 
+import aiohttp
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.unifi_port_profile.const import DOMAIN
+from custom_components.unifi_port_profile import connection
 
 from .conftest import Identity, state
-from .fake_controller import CONTROLLER_ID, PASSWORD, USERNAME, FakeController, Fault
+from .fake_controller import PASSWORD, FakeController, Fault
 from .flows import TRANSLATIONS
 
 pytestmark = pytest.mark.usefixtures(
     "enable_custom_integrations", "allow_rejected_handshakes"
 )
-
-
-@pytest.fixture
-def entry(
-    hass: HomeAssistant, address: tuple[str, int], identity: Identity
-) -> MockConfigEntry:
-    """Return an entry for the simulated controller."""
-    host, port = address
-    data: dict[str, Any] = {
-        "host": host,
-        "port": port,
-        "username": USERNAME,
-        "password": PASSWORD,
-        "site": "default",
-        "certificate": identity.pem,
-    }
-    result = MockConfigEntry(
-        domain=DOMAIN, unique_id=f"{CONTROLLER_ID}_default", data=data
-    )
-    result.add_to_hass(hass)
-    return result
 
 
 async def test_setup_and_unload(
@@ -62,6 +44,8 @@ async def test_setup_and_unload(
         ("malformed_certificate", ConfigEntryState.SETUP_ERROR, "certificate_changed"),
         ("controller", ConfigEntryState.SETUP_ERROR, "different_controller"),
         ("unavailable", ConfigEntryState.SETUP_RETRY, "cannot_connect"),
+        ("unavailable_later", ConfigEntryState.SETUP_RETRY, "cannot_connect"),
+        ("malformed", ConfigEntryState.SETUP_RETRY, "invalid_response"),
         ("rate_limit", ConfigEntryState.SETUP_RETRY, "rate_limited"),
     ],
 )
@@ -88,10 +72,22 @@ async def test_setup_problems(
         controller.controller_id = "other"
     if problem == "unavailable":
         controller.fail_next("GET", "/stat/sysinfo", Fault.UNAVAILABLE)
+    if problem == "unavailable_later":
+        controller.fail_next("GET", "/stat/device", Fault.UNAVAILABLE)
+    if problem == "malformed":
+        controller.fail_next("GET", "/rest/portconf", Fault.MALFORMED)
     controller.rate_limited = problem == "rate_limit"
 
-    await hass.config_entries.async_setup(entry.entry_id)
+    sessions: list[aiohttp.ClientSession] = []
+
+    def create(*args: Any, **kwargs: Any) -> aiohttp.ClientSession:
+        sessions.append(async_create_clientsession(*args, **kwargs))
+        return sessions[-1]
+
+    with patch.object(connection, "async_create_clientsession", create):
+        await hass.config_entries.async_setup(entry.entry_id)
     assert state(entry) is expected
+    assert all(session.closed for session in sessions)
     assert entry.error_reason_translation_key == key
     for language in TRANSLATIONS.values():
         assert language["exceptions"][key]["message"]

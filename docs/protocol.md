@@ -5,7 +5,8 @@ Status labels:
 - **VERIFIED**: read in version-matched source code or covered by a test here.
 - **REPORTED**: observed by third parties on real controllers, linked.
 - **ASSUMED**: not confirmed yet.
-- **OBSERVED**: seen on a real controller by this project. None so far.
+- **OBSERVED**: seen on a real controller by this project, read-only, on Network
+  10.6.109 with four switches of two models (2026-12-27).
 
 Baseline: Home Assistant 2026.12.3, aiounifi 102.
 
@@ -20,7 +21,7 @@ self-hosted Network application. aiounifi detects the platform (VERIFIED).
 | Version, controller ID | `GET /s/{site}/stat/sysinfo` | VERIFIED in aiounifi |
 | Devices, ports, overrides | `GET /s/{site}/stat/device` | VERIFIED in aiounifi |
 | Clients with switch port | `GET /s/{site}/stat/sta` | VERIFIED in aiounifi |
-| Port profiles | `GET /s/{site}/rest/portconf` | REPORTED [1], not in aiounifi |
+| Port profiles | `GET /s/{site}/rest/portconf` | OBSERVED, not in aiounifi |
 | Port overrides | `PUT /s/{site}/rest/device/{id}` | VERIFIED in aiounifi for PoE and port state |
 
 The official Network API v1 with API keys does not offer port overrides
@@ -37,11 +38,34 @@ The official Network API v1 with API keys does not offer port overrides
   (VERIFIED in aiounifi, which adds one on demand).
 - The controller provisions asynchronously. `port_table` can lag behind
   `port_overrides` (REPORTED [4]).
+- A port with a profile has a short entry (OBSERVED on two ports, neither known to have had inline settings before): `port_idx`,
+  `name`, `portconf_id` and `setting_preference`. All other settings come from
+  the profile, including PoE.
+- A port configured without a profile has an entry with about 20 inline settings
+  and no `portconf_id` (OBSERVED on 15 ports).
+- No port had both, so the effect of inline settings next to a profile is
+  unknown. The integration must not create that combination.
 - No conditional write or version check was found. Another writer can be
   overwritten between read and write. This cannot be excluded, only made less
   likely and detected afterwards.
 - The official UniFi integration builds its PoE and port switches from cached
   devices (VERIFIED). It can revert a profile changed shortly before.
+
+## Port roles
+
+- `is_uplink`, `aggregated_by` and `op_mode` were present on all 33 switch ports
+  (OBSERVED). Gateways do not report them.
+- `portconf_id` is missing in `port_table` for ports without a profile, there is
+  no default profile (OBSERVED).
+- `attr_no_edit` is usually missing. This does not mean anything is wrong.
+- `uplink_remote_port` was missing for one offline access point and for a switch
+  behind a gateway (OBSERVED). `last_uplink` did not have it either. All
+  connected devices behind a switch had a port.
+- `downlink_table` and `lldp_table` of a switch agreed with the uplinks of the
+  connected devices (OBSERVED), so they can serve as a cross-check.
+- `lldp_table` also lists neighbors that are not adopted (OBSERVED on one port).
+- Offline devices keep their last uplink port (OBSERVED on one device).
+- Home Assistant and the controller were found by IP in `stat/sta` (OBSERVED).
 
 ## Hidden repetition of writes
 
@@ -60,21 +84,15 @@ Both found in the libraries and reproduced by tests (VERIFIED):
   (stated in the source of the official integration).
 - UniFi OS answers wrong credentials with 401 or 403 depending on version
   (ASSUMED from the handling in the official integration).
+- The role `readonly` can read everything the integration needs (OBSERVED).
 - Site `_id` values change format with Network 11 (VERIFIED in the official
   integration, which migrates them). They are not used as identity.
 
 ## Open questions
 
-To be answered with read-only access to a real controller:
-
-1. Is `rest/portconf` readable with a view-only role?
-2. How is a port stored that got its profile in the UI, compared to one with
-   inline VLAN settings? Do inline fields stay effective next to a profile?
-   Until this is known, ports with inline VLAN fields must not be written.
-3. Which profile do ports without an override report?
-4. Are `is_uplink`, `aggregated_by` and `op_mode` always present?
-5. Do profile IDs survive an upgrade to Network 11?
-6. Which role is the minimum for writing? ASSUMED: site administrator.
+1. What does the UI do with inline settings when a profile is assigned?
+2. Do profile IDs survive an upgrade to Network 11?
+3. Which role is the minimum for writing? ASSUMED: site administrator.
 
 ## Sources
 

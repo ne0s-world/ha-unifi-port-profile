@@ -68,6 +68,8 @@ ENUM_KEYS = frozenset(
     }
 )
 NUMBER_KEYS = frozenset({"aggregate_num_ports", "aggregated_by", "port_idx", "speed"})
+# Larger numbers could be identifiers
+MAX_NUMBER = 1000
 PORT_KEYS = (
     "aggregated_by",
     "is_uplink",
@@ -294,7 +296,9 @@ class Probe:
             "behind_ports": sorted(
                 port(d.uplink.mac, d.uplink.port_index) for d in devices if d.uplink
             ),
-            "wired_clients": len(raw_clients),
+            "links": [self._link(raw) for raw in raw_devices],
+            "clients": len(raw_clients),
+            "wired_clients": sum(raw.get("is_wired") is True for raw in raw_clients),
             "wired_clients_with_port": len(clients),
         }
         for label, address in self._addresses.items():
@@ -305,6 +309,52 @@ class Probe:
                 else device_ips.get(address, "not found")
             )
         return result
+
+    def _link(self, raw: Raw) -> Raw:
+        """Return every hint about where a device is connected."""
+
+        def end(value: object) -> Raw | str:
+            if not isinstance(value, dict):
+                return "<missing>"
+            return {
+                "to": self._anonymizer.alias("device", value.get("uplink_mac")),
+                "port": _number(value.get("uplink_remote_port", "<missing>")),
+                "type": _matching(_ENUM_VALUE, value.get("type")),
+            }
+
+        def rows(key: str) -> list[Raw]:
+            value = raw.get(key)
+            return [v for v in value if isinstance(v, dict)] if value else []
+
+        return {
+            "device": self._anonymizer.alias("device", raw.get("mac")),
+            "type": _matching(_ENUM_VALUE, raw.get("type")),
+            "state": _number(raw.get("state")),
+            "adopted": raw.get("adopted") is True,
+            "uplink": end(raw.get("uplink")),
+            "last_uplink": end(raw.get("last_uplink")),
+            "downlinks": [
+                {
+                    "to": self._anonymizer.alias("device", row.get("mac")),
+                    "port": _number(row.get("port_idx")),
+                }
+                for row in rows("downlink_table")
+            ],
+            "lldp": [
+                {
+                    "to": self._anonymizer.alias("device", row.get("chassis_id")),
+                    "port": _number(row.get("local_port_idx")),
+                }
+                for row in rows("lldp_table")
+            ],
+        }
+
+
+def _number(value: object) -> object:
+    """Return a small number such as a port or state, else its type."""
+    if isinstance(value, int) and -1 <= value <= MAX_NUMBER:
+        return value
+    return value if value == "<missing>" else _type_name(value)
 
 
 def _or_error(items: list[Raw] | str, build: Callable[[list[Raw]], Raw]) -> Raw | str:

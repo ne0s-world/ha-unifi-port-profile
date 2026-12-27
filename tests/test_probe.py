@@ -86,6 +86,7 @@ async def test_report(
             "tagged_vlan_mgmt": "custom",
         }
     )
+    controller.switch["downlink_table"] = [{"mac": SECRETS["mac"], "port_idx": 2}]
     assert await probe.async_main() == 0
 
     report = json.loads(report_path.read_text())
@@ -106,6 +107,11 @@ async def test_report(
     }
     assert report["locations"]["home_assistant"] == f"{switch['alias']} port 4"
     assert report["locations"]["controller"] == "not found"
+    assert report["locations"]["clients"] == 1
+    link = next(item for item in report["locations"]["links"] if item["type"] == "usw")
+    assert link["uplink"]["port"] == 1
+    assert link["last_uplink"] == "<missing>"
+    assert link["downlinks"] == [{"to": "device-3", "port": 2}]
     assert controller.logins == 1
     assert controller.writes == []
 
@@ -120,6 +126,14 @@ async def test_nothing_private_is_reported(
             item["x_password"] = PASSWORD
             item["nested"] = {SECRETS["mac"]: SECRETS["ip"], "deep": dict(SECRETS)}
         device["ip"] = SECRETS["ip"]
+        device["lldp_table"] = [
+            {"chassis_id": SECRETS["mac"], "local_port_idx": SECRETS["ip"]}
+        ]
+        device["last_uplink"] = {
+            "uplink_mac": SECRETS["mac"],
+            "uplink_remote_port": SECRETS["name"],
+            "type": SECRETS["mac"],
+        }
         device["version"] = SECRETS["ip"] + "x"
         device["model"] = SECRETS["name"]
         device["port_overrides"].append(

@@ -29,6 +29,12 @@ against it.
 It reflects what is written in [protocol.md](protocol.md). **It is no proof of
 compatibility with real firmware.**
 
+## Dialogs
+
+`tests/flows.py` drives the setup and options like the frontend. It checks after
+every step that all texts exist in English and German, and that nothing sent to
+the frontend contains the password.
+
 ## Checking a real controller
 
 `uv run scripts/probe.py` answers the open questions in

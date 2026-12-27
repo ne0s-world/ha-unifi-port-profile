@@ -44,8 +44,8 @@ from custom_components.unifi_port_profile.errors import (  # noqa: E402
 )
 from custom_components.unifi_port_profile.guard import session_options  # noqa: E402
 from custom_components.unifi_port_profile.models import (  # noqa: E402
+    Client,
     Device,
-    WiredClient,
     parse_all,
 )
 from custom_components.unifi_port_profile.tls import (  # noqa: E402
@@ -286,7 +286,11 @@ class Probe:
     def _locations(self, raw_devices: list[Raw], raw_clients: list[Raw]) -> Raw:
         """Return the ports that would be protected, by switch alias and index."""
         devices = parse_all(Device.from_raw(raw) for raw in raw_devices)
-        clients = parse_all(WiredClient.from_raw(raw) for raw in raw_clients)
+        clients = [
+            client
+            for client in map(Client.from_raw, raw_clients)
+            if client.is_wired and client.port
+        ]
         device_ips = {raw.get("ip"): "is a UniFi device" for raw in raw_devices}
 
         def port(mac: str, index: int | None) -> str:
@@ -304,8 +308,8 @@ class Probe:
         for label, address in self._addresses.items():
             client = next((c for c in clients if c.ip == address), None)
             result[label] = (
-                port(client.switch_mac, client.port_index)
-                if client
+                port(*client.port)
+                if client and client.port
                 else device_ips.get(address, "not found")
             )
         return result

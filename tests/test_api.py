@@ -24,7 +24,6 @@ from custom_components.unifi_port_profile.errors import (
 
 from .conftest import ApiFactory, Identity
 from .fake_controller import (
-    CLIENT_MAC,
     PASSWORD,
     PROFILE_ALL,
     PROFILE_GUEST,
@@ -41,7 +40,7 @@ async def test_read_everything(api: UnifiApi, controller: FakeController) -> Non
     sites = await api.async_get_sites()
     profiles = await api.async_get_port_profiles()
     devices = await api.async_get_devices()
-    clients = await api.async_get_wired_clients()
+    clients = await api.async_get_clients()
 
     assert (info.controller_id, info.version) == ("synthetic-id", "0.0.1")
     assert [(s.name, s.description, s.role) for s in sites] == [
@@ -56,9 +55,7 @@ async def test_read_everything(api: UnifiApi, controller: FakeController) -> Non
     assert switch.mac == SWITCH_MAC
     assert switch.ports[2].name == "Desk"
     assert switch.ports[1].is_uplink is True
-    assert [(c.mac, c.switch_mac, c.port_index) for c in clients] == [
-        (CLIENT_MAC, SWITCH_MAC, 4)
-    ]
+    assert [(c.ip, c.port) for c in clients] == [("192.0.2.10", (SWITCH_MAC, 4))]
     assert controller.logins == 1
     assert controller.writes == []
 

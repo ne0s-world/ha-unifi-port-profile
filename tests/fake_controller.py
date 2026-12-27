@@ -22,6 +22,9 @@ PASSWORD = "synthetic-password"
 SWITCH_MAC = "02:00:00:00:00:01"
 GATEWAY_MAC = "02:00:00:00:00:02"
 CLIENT_MAC = "02:00:00:00:00:10"
+GATEWAY_IP = "192.0.2.2"
+CLIENT_IP = "192.0.2.10"
+CONTROLLER_ID = "synthetic-id"
 SWITCH_ID = "00000000000000000000a001"
 PROFILE_ALL = "00000000000000000000b001"
 PROFILE_IOT = "00000000000000000000b002"
@@ -71,6 +74,7 @@ def _default_devices() -> list[dict[str, Any]]:
         {
             "_id": "00000000000000000000a002",
             "mac": GATEWAY_MAC,
+            "ip": GATEWAY_IP,
             "name": "Synthetic Gateway",
             "model": "UDM",
             "type": "udm",
@@ -83,6 +87,7 @@ def _default_devices() -> list[dict[str, Any]]:
         {
             "_id": SWITCH_ID,
             "mac": SWITCH_MAC,
+            "ip": "192.0.2.3",
             "name": "Synthetic Switch",
             "model": "USL8LP",
             "type": "usw",
@@ -118,6 +123,9 @@ class FakeController:
 
     unifi_os: bool = True
     read_only: bool = False
+    controller_id: str | None = CONTROLLER_ID
+    sites: dict[str, str] = field(default_factory=lambda: {"default": "Synthetic Site"})
+    """Descriptions by short name. All sites have the same content."""
     devices: list[dict[str, Any]] = field(default_factory=_default_devices)
     profiles: list[dict[str, Any]] = field(
         default_factory=lambda: [
@@ -130,7 +138,7 @@ class FakeController:
         default_factory=lambda: [
             {
                 "mac": CLIENT_MAC,
-                "ip": "192.0.2.10",
+                "ip": CLIENT_IP,
                 "is_wired": True,
                 "sw_mac": SWITCH_MAC,
                 "sw_port": 4,
@@ -267,17 +275,21 @@ class FakeController:
         )
 
     def _api(self, method: str, path: str, body: Any) -> web.Response:
-        collections = {
+        for name in self.sites:
+            if path.startswith(f"/s/{name}/"):
+                path = path.replace(f"/s/{name}/", "/s/default/", 1)
+        collections: dict[str, list[Any]] = {
             "/self/sites": [
                 {
-                    "_id": "00000000000000000000c001",
-                    "name": "default",
-                    "desc": "Synthetic Site",
+                    "_id": f"00000000000000000000c{number:03}",
+                    "name": name,
+                    "desc": description,
                     "role": "readonly" if self.read_only else "admin",
                 }
+                for number, (name, description) in enumerate(self.sites.items(), 1)
             ],
             "/s/default/stat/sysinfo": [
-                {"anonymous_controller_id": "synthetic-id", "version": "0.0.1"}
+                {"anonymous_controller_id": self.controller_id, "version": "0.0.1"}
             ],
             "/s/default/rest/portconf": self.profiles,
             "/s/default/stat/device": self.devices,

@@ -3,13 +3,12 @@
 Home Assistant integration for switching the port profiles of UniFi switch ports.
 
 > [!WARNING]
-> In development. There is nothing to install yet: the setup and the entities are
-> still missing.
+> In development. The setup works against a simulated controller, but there are no
+> entities yet, so installing it has no use.
 
 ## Planned
 
 - One select entity per port, limited to the profiles you allow
-- Setup in the user interface, in English and German
 - Protection of uplinks, management ports and ports with an unknown role
 - Every change is read back from the controller before it is shown
 

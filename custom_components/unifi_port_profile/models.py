@@ -9,9 +9,45 @@ import re
 from collections import Counter
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any, Self
+from typing import Any, NamedTuple, Self
 
 _MAC = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}")
+
+# What an override of a port with a profile consists of
+_PROFILE_OVERRIDE_KEYS = frozenset(
+    {"name", "port_idx", "portconf_id", "setting_preference"}
+)
+# Settings that compete with those of a profile
+_NETWORK_KEYS = frozenset(
+    {
+        "excluded_networkconf_ids",
+        "forward",
+        "native_networkconf_id",
+        "tagged_networkconf_ids",
+        "tagged_vlan_mgmt",
+        "voice_networkconf_id",
+    }
+)
+
+
+class PortRef(NamedTuple):
+    """Identity of a port across restarts and renames."""
+
+    mac: str
+    port_index: int
+
+    @property
+    def key(self) -> str:
+        """Return the identity as stored in config entries."""
+        return f"{self.mac}_{self.port_index}"
+
+    @classmethod
+    def from_key(cls, key: str) -> Self | None:
+        """Return the port for a stored identity, or None if it is malformed."""
+        mac, _, index = key.partition("_")
+        if _MAC.fullmatch(mac) and re.fullmatch(r"[1-9][0-9]{0,3}", index):
+            return cls(mac, int(index))
+        return None
 
 
 def _text(raw: Mapping[str, Any], key: str) -> str | None:
@@ -65,6 +101,11 @@ class SystemInfo:
         )
 
 
+def entry_unique_id(system: SystemInfo, site: str) -> str | None:
+    """Return the identity of a site, or None if the controller has none."""
+    return f"{system.controller_id}_{site}" if system.controller_id else None
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Site:
     """A site of the controller.
@@ -116,6 +157,8 @@ class Port:
     op_mode: str | None
     is_aggregated: bool | None
     has_override: bool
+    has_direct_settings: bool
+    """Whether the port has settings of its own that a profile would replace."""
     override_profile_id: str | None
     """Profile configured in ``port_overrides``."""
     reported_profile_id: str | None
@@ -137,6 +180,10 @@ class Port:
         is_aggregated: bool | None = None
         if isinstance(aggregated_by, int):
             is_aggregated = aggregated_by is not False
+        own_keys = configured.keys() - _PROFILE_OVERRIDE_KEYS
+        if _text(configured, "portconf_id"):
+            # Others, such as a PoE mode set by Home Assistant, are independent
+            own_keys &= _NETWORK_KEYS
         return cls(
             index=index,
             name=_text(configured, "name") or _text(raw, "name") or f"Port {index}",
@@ -145,6 +192,7 @@ class Port:
             op_mode=_text(configured, "op_mode") or _text(raw, "op_mode"),
             is_aggregated=is_aggregated,
             has_override=override is not None,
+            has_direct_settings=bool(own_keys),
             override_profile_id=_text(configured, "portconf_id"),
             reported_profile_id=_text(raw, "portconf_id"),
         )
@@ -159,17 +207,40 @@ class Uplink:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Link:
+    """Something a switch sees behind one of its ports."""
+
+    mac: str | None
+    port_index: int | None
+
+    @classmethod
+    def from_table(cls, value: object, mac_key: str, port_key: str) -> tuple[Self, ...]:
+        """Create from ``downlink_table`` or ``lldp_table``."""
+        return tuple(
+            cls(mac=_mac(raw, mac_key), port_index=_index(raw, port_key))
+            for raw in _mappings(value)
+        )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Device:
     """An adopted UniFi device."""
 
     device_id: str
     mac: str
+    ip: str | None
     name: str
     model: str | None
     version: str | None
     device_type: str | None
     is_connected: bool
+    is_offline: bool
+    """Whether the controller lists it as disconnected. Other states, such as
+    an update in progress, are neither connected nor offline."""
     uplink: Uplink | None
+    downlinks: tuple[Link, ...]
+    neighbors: tuple[Link, ...]
+    """LLDP neighbors, adopted or not."""
     ports: Mapping[int, Port]
     ambiguous_ports: frozenset[int]
     """Indexes listed more than once. They are left out of ``ports``."""
@@ -205,12 +276,18 @@ class Device:
         return cls(
             device_id=device_id,
             mac=mac,
+            ip=_text(raw, "ip"),
             name=_text(raw, "name") or _text(raw, "model") or "UniFi",
             model=_text(raw, "model"),
             version=_text(raw, "version"),
             device_type=_text(raw, "type"),
             is_connected=raw.get("state") == 1,
+            is_offline=raw.get("state") == 0,
             uplink=uplink,
+            downlinks=Link.from_table(raw.get("downlink_table"), "mac", "port_idx"),
+            neighbors=Link.from_table(
+                raw.get("lldp_table"), "chassis_id", "local_port_idx"
+            ),
             ports={
                 index: Port.from_raw(index, port, overrides.items.get(index))
                 for index, port in sorted(table.items.items())
@@ -221,30 +298,22 @@ class Device:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class WiredClient:
-    """Where a wired client is connected."""
+class Client:
+    """An active network client and where it is connected."""
 
-    mac: str
     ip: str | None
-    switch_mac: str
-    port_index: int
+    is_wired: bool | None
+    port: PortRef | None
 
     @classmethod
-    def from_raw(cls, raw: Mapping[str, Any]) -> Self | None:
+    def from_raw(cls, raw: Mapping[str, Any]) -> Self:
         """Create from an item of ``stat/sta``."""
-        mac = _mac(raw, "mac")
         switch_mac = _mac(raw, "sw_mac")
         port_index = _index(raw, "sw_port")
-        if (
-            raw.get("is_wired") is not True
-            or mac is None
-            or switch_mac is None
-            or port_index is None
-        ):
-            return None
-        return cls(
-            mac=mac, ip=_text(raw, "ip"), switch_mac=switch_mac, port_index=port_index
-        )
+        port = None
+        if switch_mac is not None and port_index is not None:
+            port = PortRef(switch_mac, port_index)
+        return cls(ip=_text(raw, "ip"), is_wired=_flag(raw, "is_wired"), port=port)
 
 
 @dataclass(frozen=True, slots=True)

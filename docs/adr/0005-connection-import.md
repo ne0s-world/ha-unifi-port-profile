@@ -18,6 +18,7 @@ Rules:
 - The password is never displayed, not even masked as a default value, and never
   appears in descriptions, errors, logs or diagnostics. Password fields always
   start empty.
+- Nothing is copied before the user chose so.
 - The data is copied once. There is no dependency at runtime.
 - The certificate setting is not copied, the official integration does not
   verify by default. ADR 0003 applies.

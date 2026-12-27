@@ -1,0 +1,272 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "This site is already set up.",
+      "different_controller": "This address leads to a different controller or site than the one that was set up.",
+      "no_profiles": "This site has no port profiles. Create one in UniFi Network first.",
+      "no_switches": "This site has no switches with ports.",
+      "no_controller_id": "The controller does not report an identity, so it cannot be recognized reliably."
+    },
+    "error": {
+      "cannot_connect": "The controller cannot be reached, or it is still starting.",
+      "invalid_auth": "The controller rejected the username or password.",
+      "invalid_certificate": "The certificate of the controller is not valid, for example because it has expired.",
+      "invalid_response": "The controller sent an unexpected answer. The address may belong to another service.",
+      "mfa_required": "This account requires multi-factor authentication, which is not supported. Use a local account without it.",
+      "no_permission": "The account may not read this site.",
+      "rate_limited": "The controller currently blocks logins after too many attempts. Wait a few minutes, every further attempt extends the block.",
+      "invalid_host": "Enter a host name or an IPv4 address.",
+      "no_ports": "None of these ports can be managed, because all of them are protected.",
+      "nothing_selected": "Select at least one entry.",
+      "port_or_elsewhere": "Either select a port or confirm that there is none."
+    },
+    "step": {
+      "user": {
+        "title": "Connect to UniFi",
+        "description": "The official UniFi integration is already set up. What should be used from it?",
+        "menu_options": {
+          "own_account": "Address only, with a separate account (recommended)",
+          "reuse_credentials": "Address and stored credentials",
+          "connection": "Nothing, enter everything myself"
+        }
+      },
+      "existing": {
+        "title": "Select controller",
+        "description": "Several controllers are set up in the official UniFi integration.",
+        "data": {
+          "entry": "Controller"
+        },
+        "data_description": {
+          "entry": "The controller whose switches you want to manage."
+        }
+      },
+      "connection": {
+        "title": "Connect to UniFi",
+        "description": "To change profiles, the account has to be a site administrator. An account with view-only access can display them.",
+        "data": {
+          "host": "Address",
+          "port": "Port",
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "host": "Host name or IPv4 address of the controller.",
+          "port": "Usually 443 for UniFi consoles and 8443 for a self-hosted Network application.",
+          "username": "A local account of the controller without multi-factor authentication. Cloud accounts do not work.",
+          "password": "Stored in Home Assistant and never displayed again."
+        }
+      },
+      "reconfigure": {
+        "title": "Change connection",
+        "description": "Ports and profiles are kept. The password has to be entered again.",
+        "data": {
+          "host": "Address",
+          "port": "Port",
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "host": "Host name or IPv4 address of the controller.",
+          "port": "Usually 443 for UniFi consoles and 8443 for a self-hosted Network application.",
+          "username": "A local account of the controller without multi-factor authentication. Cloud accounts do not work.",
+          "password": "Stored in Home Assistant and never displayed again."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Log in again",
+        "description": "The controller no longer accepts the stored credentials.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "username": "A local account of the controller without multi-factor authentication. Cloud accounts do not work.",
+          "password": "Stored in Home Assistant and never displayed again."
+        }
+      },
+      "certificate": {
+        "title": "Check certificate",
+        "description": "The controller uses a certificate that no known authority has signed. This is normal for UniFi, but it could also be a different device.\n\nOpen the controller in your browser and compare the SHA-256 fingerprint of the certificate:\n\n`{fingerprint}`\n\nIf you continue, only this certificate is trusted from now on."
+      },
+      "site": {
+        "title": "Select site",
+        "data": {
+          "site": "Site"
+        },
+        "data_description": {
+          "site": "Further sites can be set up as separate entries."
+        }
+      },
+      "read_only": {
+        "title": "Account without administrator rights",
+        "description": "{username} is not an administrator of this site. Profiles can be displayed, but probably not changed.\n\nYou can continue and change the account later."
+      },
+      "management": {
+        "title": "Protect your own connection",
+        "description": "Changing these ports could cut the connection between Home Assistant and the controller. They could not be found automatically, for example because of a container or a virtual machine.\n\nSelect the switch port that leads to the device, or confirm that it is not connected to a UniFi switch. The confirmation is also right for a controller that runs on the UniFi gateway. A wrong answer removes the protection.",
+        "data": {
+          "home_assistant": "Port of Home Assistant",
+          "home_assistant_elsewhere": "Home Assistant is not connected to a UniFi switch",
+          "controller": "Port of the controller",
+          "controller_elsewhere": "The controller is not connected to a UniFi switch"
+        },
+        "data_description": {
+          "home_assistant": "The port of the computer that runs Home Assistant.",
+          "controller": "The port of the console or server that runs UniFi Network."
+        }
+      },
+      "switches": {
+        "title": "Select switches",
+        "data": {
+          "switches": "Switches"
+        },
+        "data_description": {
+          "switches": "You select the ports in the next step."
+        }
+      },
+      "neighbors": {
+        "title": "Ports with other network equipment",
+        "description": "A device that is not managed by UniFi, but takes part in the network, was detected on these ports. It could be another switch or a router, but also a phone or a computer.\n\nThe ports stay protected unless you release them here.",
+        "data": {
+          "released": "Release ports"
+        },
+        "data_description": {
+          "released": "Only release ports whose device you know."
+        }
+      },
+      "ports": {
+        "title": "Select ports",
+        "description": "Not available, because they are protected: {protected}\n\nDisplay only, because they are configured without a profile: {display_only}. To change them here, assign a profile once in UniFi Network.",
+        "data": {
+          "ports": "Ports"
+        },
+        "data_description": {
+          "ports": "Each port gets its own entity."
+        }
+      },
+      "profiles": {
+        "title": "Allow profiles",
+        "data": {
+          "profiles": "Allowed profiles",
+          "customize": "Set differently for each port"
+        },
+        "data_description": {
+          "profiles": "Only these can be selected in Home Assistant. New profiles are not added automatically.",
+          "customize": "Asks for each port in the next steps."
+        }
+      },
+      "port_profiles": {
+        "title": "Allow profiles for one port",
+        "description": "Port: {port}",
+        "data": {
+          "profiles": "Allowed profiles"
+        },
+        "data_description": {
+          "profiles": "Only these can be selected for this port."
+        }
+      }
+    }
+  },
+  "options": {
+    "abort": {
+      "cannot_connect": "The controller cannot be reached, or it is still starting.",
+      "invalid_auth": "The controller rejected the username or password.",
+      "invalid_certificate": "The certificate of the controller is not valid, for example because it has expired.",
+      "invalid_response": "The controller sent an unexpected answer. The address may belong to another service.",
+      "mfa_required": "This account requires multi-factor authentication, which is not supported. Use a local account without it.",
+      "no_permission": "The account may not read this site.",
+      "rate_limited": "The controller currently blocks logins after too many attempts. Wait a few minutes, every further attempt extends the block.",
+      "different_controller": "This address leads to a different controller or site than the one that was set up.",
+      "no_profiles": "This site has no port profiles. Create one in UniFi Network first.",
+      "no_switches": "This site has no switches with ports."
+    },
+    "error": {
+      "no_ports": "None of these ports can be managed, because all of them are protected.",
+      "nothing_selected": "Select at least one entry.",
+      "port_or_elsewhere": "Either select a port or confirm that there is none."
+    },
+    "step": {
+      "management": {
+        "title": "Protect your own connection",
+        "description": "Changing these ports could cut the connection between Home Assistant and the controller. They could not be found automatically, for example because of a container or a virtual machine.\n\nSelect the switch port that leads to the device, or confirm that it is not connected to a UniFi switch. The confirmation is also right for a controller that runs on the UniFi gateway. A wrong answer removes the protection.",
+        "data": {
+          "home_assistant": "Port of Home Assistant",
+          "home_assistant_elsewhere": "Home Assistant is not connected to a UniFi switch",
+          "controller": "Port of the controller",
+          "controller_elsewhere": "The controller is not connected to a UniFi switch"
+        },
+        "data_description": {
+          "home_assistant": "The port of the computer that runs Home Assistant.",
+          "controller": "The port of the console or server that runs UniFi Network."
+        }
+      },
+      "switches": {
+        "title": "Select switches",
+        "data": {
+          "switches": "Switches"
+        },
+        "data_description": {
+          "switches": "You select the ports in the next step."
+        }
+      },
+      "neighbors": {
+        "title": "Ports with other network equipment",
+        "description": "A device that is not managed by UniFi, but takes part in the network, was detected on these ports. It could be another switch or a router, but also a phone or a computer.\n\nThe ports stay protected unless you release them here.",
+        "data": {
+          "released": "Release ports"
+        },
+        "data_description": {
+          "released": "Only release ports whose device you know."
+        }
+      },
+      "ports": {
+        "title": "Select ports",
+        "description": "Not available, because they are protected: {protected}\n\nDisplay only, because they are configured without a profile: {display_only}. To change them here, assign a profile once in UniFi Network.",
+        "data": {
+          "ports": "Ports"
+        },
+        "data_description": {
+          "ports": "Each port gets its own entity."
+        }
+      },
+      "profiles": {
+        "title": "Allow profiles",
+        "data": {
+          "profiles": "Allowed profiles",
+          "customize": "Set differently for each port"
+        },
+        "data_description": {
+          "profiles": "Only these can be selected in Home Assistant. New profiles are not added automatically.",
+          "customize": "Asks for each port in the next steps."
+        }
+      },
+      "port_profiles": {
+        "title": "Allow profiles for one port",
+        "description": "Port: {port}",
+        "data": {
+          "profiles": "Allowed profiles"
+        },
+        "data_description": {
+          "profiles": "Only these can be selected for this port."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "The controller cannot be reached."
+    },
+    "certificate_changed": {
+      "message": "The certificate of the controller is not trusted. If you replaced it, confirm the new one by reconfiguring the integration."
+    },
+    "different_controller": {
+      "message": "The address leads to a different controller or site than the one that was set up."
+    },
+    "invalid_auth": {
+      "message": "The controller rejected the stored credentials."
+    },
+    "rate_limited": {
+      "message": "The controller currently blocks logins after too many attempts."
+    }
+  }
+}

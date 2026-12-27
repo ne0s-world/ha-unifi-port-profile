@@ -5,12 +5,13 @@ from typing import Any
 import pytest
 
 from custom_components.unifi_port_profile.models import (
+    Client,
     Device,
     Port,
     PortProfile,
+    PortRef,
     Site,
     SystemInfo,
-    WiredClient,
 )
 
 MAC = "02:00:00:00:00:01"
@@ -50,10 +51,11 @@ def test_minimal_device() -> None:
 
 @pytest.mark.parametrize("state", [0, "1", None, 5])
 def test_device_not_connected(state: object) -> None:
-    """Only the known state counts as connected."""
+    """Only the known states count as connected or offline."""
     result = Device.from_raw(device(state=state))
     assert result is not None
     assert not result.is_connected
+    assert result.is_offline is (state == 0)
 
 
 @pytest.mark.parametrize("duplicated", ["port_table", "port_overrides"])
@@ -133,18 +135,58 @@ def test_profile_and_site_need_an_identity() -> None:
     assert SystemInfo.from_raw({}) == SystemInfo(controller_id=None, version=None)
 
 
+@pytest.mark.parametrize("changes", [{"sw_mac": None}, {"sw_port": None}])
+def test_client_without_port(changes: dict[str, Any]) -> None:
+    """A location needs both the switch and the port."""
+    raw = {"ip": "192.0.2.5", "is_wired": True, "sw_mac": MAC.upper(), "sw_port": 1}
+    assert Client.from_raw(raw).port == PortRef(MAC, 1)
+    client = Client.from_raw(raw | changes)
+    assert client.port is None
+    assert client.is_wired
+
+
 @pytest.mark.parametrize(
-    "changes",
+    ("override", "expected"),
     [
-        {"is_wired": False},
-        {"is_wired": None},
-        {"mac": None},
-        {"sw_mac": None},
-        {"sw_port": None},
+        (None, False),
+        ({"port_idx": 1, "name": "x", "setting_preference": "auto"}, False),
+        ({"portconf_id": "a", "setting_preference": "manual"}, False),
+        ({"portconf_id": "a", "poe_mode": "off"}, False),
+        ({"portconf_id": "a", "native_networkconf_id": ""}, True),
+        ({"portconf_id": "", "poe_mode": "auto"}, True),
+        ({"forward": "disabled"}, True),
+        ({"x_unknown": 1}, True),
     ],
 )
-def test_clients_without_port_are_skipped(changes: dict[str, Any]) -> None:
-    """Only clients with a known switch port are useful."""
-    raw = {"mac": MAC, "is_wired": True, "sw_mac": MAC, "sw_port": 1}
-    assert WiredClient.from_raw(raw) is not None
-    assert WiredClient.from_raw(raw | changes) is None
+def test_direct_settings(override: dict[str, Any] | None, expected: bool) -> None:
+    """Settings a profile would replace are recognized, also unknown ones."""
+    assert Port.from_raw(1, {}, override).has_direct_settings is expected
+
+
+def test_links() -> None:
+    """Neighbors stay visible even if they cannot be identified."""
+    result = Device.from_raw(
+        device(
+            downlink_table=[{"mac": MAC, "port_idx": 2}],
+            lldp_table=[{"chassis_id": "name", "local_port_idx": 3}, {}, "broken"],
+        )
+    )
+    assert result is not None
+    assert [(i.mac, i.port_index) for i in result.downlinks] == [(MAC, 2)]
+    assert [(i.mac, i.port_index) for i in result.neighbors] == [
+        (None, 3),
+        (None, None),
+    ]
+
+
+@pytest.mark.parametrize("key", ["", MAC, f"{MAC}_0", f"{MAC}_x", "x_1", f"{MAC}_1_2"])
+def test_malformed_port_key(key: str) -> None:
+    """Only complete identities are accepted."""
+    assert PortRef.from_key(key) is None
+
+
+def test_port_key() -> None:
+    """The stored identity can be read back."""
+    port = PortRef(MAC, 12)
+    assert port.key == f"{MAC}_12"
+    assert PortRef.from_key(port.key) == port

@@ -32,7 +32,7 @@ from .errors import (
     SessionExpiredError,
     UnifiApiError,
 )
-from .models import Device, PortProfile, Site, SystemInfo, WiredClient, parse_all
+from .models import Client, Device, PortProfile, Site, SystemInfo, parse_all
 
 REQUEST_TIMEOUT = 15
 
@@ -114,12 +114,12 @@ class UnifiApi:
             for raw in await self._async_get(DeviceListRequest.create())
         )
 
-    async def async_get_wired_clients(self) -> list[WiredClient]:
-        """Return the active wired clients and the ports they are connected to."""
-        return parse_all(
-            WiredClient.from_raw(raw)
+    async def async_get_clients(self) -> list[Client]:
+        """Return the active clients and the ports they are connected to."""
+        return [
+            Client.from_raw(raw)
             for raw in await self._async_get(ClientListRequest.create())
-        )
+        ]
 
     async def _async_get(self, request: ApiRequest) -> list[dict[str, Any]]:
         """Send a read request and return the validated list of items."""

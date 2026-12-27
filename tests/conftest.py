@@ -1,10 +1,12 @@
 """Fixtures for the UniFi Port Profile tests."""
 
+import asyncio
 import ssl
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import aiohttp
 import pytest
@@ -12,6 +14,8 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.core import HomeAssistant
 
 from custom_components.unifi_port_profile.api import ConnectionSettings, UnifiApi
 from custom_components.unifi_port_profile.guard import session_options
@@ -86,6 +90,30 @@ async def address(
     assert server.port is not None
     yield "127.0.0.1", server.port
     await server.close()
+
+
+@pytest.fixture
+def allow_rejected_handshakes(hass: HomeAssistant) -> None:
+    """Let the simulator see connections that end during the handshake.
+
+    It shares the event loop with Home Assistant, whose test fixture treats
+    every unhandled error in the loop as a failure.
+    """
+    handler = hass.loop.get_exception_handler()
+    assert handler is not None
+
+    def handle(loop: asyncio.AbstractEventLoop, context: dict[str, Any]) -> None:
+        if not context["message"].startswith(
+            "Error on transport creation for incoming connection"
+        ):
+            handler(loop, context)
+
+    hass.loop.set_exception_handler(handle)
+
+
+def state(entry: ConfigEntry) -> ConfigEntryState:
+    """Return the current state, which type checkers assume to be constant."""
+    return entry.state
 
 
 type ApiFactory = Callable[..., Awaitable[UnifiApi]]

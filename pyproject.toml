@@ -125,7 +125,7 @@ strict = true
 warn_unreachable = true
 explicit_package_bases = true
 enable_error_code = ["explicit-override", "ignore-without-code", "truthy-bool"]
-files = ["custom_components", "tests"]
+files = ["custom_components", "scripts", "tests"]
 
 [tool.ruff]
 target-version = "py314"
@@ -173,6 +173,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = [
+  "ASYNC240", # Small local files
   "PLR0911", # Dispatching in the simulator
   "PLR2004", # Literal expectations are clearer in tests
   "S101",    # pytest uses assert

@@ -29,6 +29,13 @@ against it.
 It reflects what is written in [protocol.md](protocol.md). **It is no proof of
 compatibility with real firmware.**
 
+## Checking a real controller
+
+`uv run scripts/probe.py` answers the open questions in
+[protocol.md](protocol.md). It runs on any system, sends one login and only GET
+requests, and writes an anonymized report to the ignored folder `captures/`. Use
+a local account with view-only rights.
+
 ## Upgrading Home Assistant
 
 1. Change `pytest-homeassistant`, `aiounifi`, `mypy` and `ruff` in

@@ -395,6 +395,40 @@ def _by_index(value: object) -> _Indexed:
     )
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SiteEvent:
+    """What a message of the controller says about switches and profiles."""
+
+    devices: tuple[Device, ...] = ()
+    profiles_changed: bool = False
+
+    @classmethod
+    def from_raw(cls, raw: object) -> Self | None:
+        """Create from a message. Those about something else are empty.
+
+        Returns None if it is no message of the expected shape.
+        """
+        if not isinstance(raw, Mapping):
+            return None
+        meta, data = raw.get("meta"), raw.get("data")
+        if not isinstance(meta, Mapping) or not isinstance(data, list):
+            return None
+        message = _text(meta, "message") or ""
+        if message.startswith("portconf:"):
+            return cls(profiles_changed=True)
+        if message != "device:sync":
+            return cls()
+        return cls(
+            devices=tuple(
+                device
+                for item in _mappings(data)
+                # Without all of these, a port could seem to have changed
+                if item.keys() >= {"port_overrides", "port_table", "state"}
+                and (device := Device.from_raw(item))
+            )
+        )
+
+
 def parse_all[T](items: Iterable[T | None]) -> list[T]:
     """Drop the items a parser could not identify."""
     return [item for item in items if item is not None]

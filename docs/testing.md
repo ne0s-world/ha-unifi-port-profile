@@ -35,6 +35,17 @@ compatibility with real firmware.**
 every step that all texts exist in English and German, and that nothing sent to
 the frontend contains the password.
 
+## Endurance
+
+`tests/test_endurance.py` repeats loading, changes, failed changes, restarts of the
+controller, outages and unloading. After each cycle no task, connection or session may
+remain, and the log may contain one problem at most. The normal run does 10 cycles per
+platform, for more:
+
+```sh
+scripts/dev.sh env ENDURANCE_CYCLES=200 pytest tests/test_endurance.py
+```
+
 ## Checking a real controller
 
 `uv run scripts/probe.py` answers the open questions in

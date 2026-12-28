@@ -12,7 +12,9 @@ Home Assistant integration for switching the port profiles of UniFi switch ports
 
 - One select entity per port, limited to the profiles you allow
 - Uses the device of the official UniFi integration if there is one
-- Detects changes made in UniFi within 30 seconds
+- Shows changes made in UniFi within seconds, or within 30 seconds if the controller
+  does not announce them
+- Diagnostics without names, addresses or credentials
 - Protection of uplinks, management ports and ports with an unknown role
 - Every change is read back from the controller before it is shown
 - Changes are never repeated automatically

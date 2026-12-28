@@ -6,7 +6,7 @@ controller, and only ``change.py`` may call it.
 
 import asyncio
 import ssl
-from collections.abc import Generator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from time import monotonic
@@ -14,6 +14,7 @@ from typing import Any
 
 import aiohttp
 import aiounifi
+import orjson
 from aiounifi.controller import Controller
 from aiounifi.models.api import ApiRequest
 from aiounifi.models.client import ClientListRequest
@@ -35,7 +36,15 @@ from .errors import (
     WriteError,
 )
 from .guard import permit_single_write
-from .models import Client, Device, PortProfile, Site, SystemInfo, parse_all
+from .models import (
+    Client,
+    Device,
+    PortProfile,
+    Site,
+    SiteEvent,
+    SystemInfo,
+    parse_all,
+)
 
 REQUEST_TIMEOUT = 15
 
@@ -87,6 +96,11 @@ class UnifiApi:
                 ssl_context=ssl_context,
             )
         )
+
+    @property
+    def is_unifi_os(self) -> bool:
+        """Return if the controller runs UniFi OS. Known after the login."""
+        return self._controller.connectivity.is_unifi_os
 
     async def async_login(self) -> None:
         """Detect the controller type and log in."""
@@ -158,6 +172,26 @@ class UnifiApi:
                     # The type for error messages without a type of their own
                     or type(cause) is aiounifi.AiounifiException,
                 ) from err
+
+    async def async_listen(self, callback: Callable[[SiteEvent], None]) -> None:
+        """Pass on messages of the controller until the connection ends.
+
+        This never logs in. aiounifi's own message handler is not used, it
+        would collect all clients and devices of the site.
+        """
+
+        def handle(text: str) -> None:
+            try:
+                event = SiteEvent.from_raw(orjson.loads(text))
+            except orjson.JSONDecodeError:
+                return
+            if event:
+                callback(event)
+
+        try:
+            await self._controller.connectivity.websocket(handle)
+        except (aiohttp.ClientError, aiounifi.AiounifiException) as err:
+            raise CannotConnectError("The connection for messages failed") from err
 
     @contextmanager
     def _errors(self, *, login: bool = False) -> Generator[None]:

@@ -17,7 +17,8 @@
 | `change.py` | Lock, fresh read, checks, single write, verification | done |
 | `coordinator.py` | Login, polling every 30 seconds, mapping of errors | done |
 | `select.py` | Entities, link to the official device | done |
-| `diagnostics.py` | Redacted diagnostics | planned |
+| `listener.py` | Messages of the controller that trigger an update | done |
+| `diagnostics.py` | State of an entry without identifying data | done |
 
 ## Principles
 
@@ -53,3 +54,4 @@ The setup only makes suggestions based on its own snapshot. `change.py` applies
 - [0005 Reusing the official integration's connection](adr/0005-connection-import.md)
 - [0006 Identity and devices](adr/0006-identity-and-devices.md)
 - [0007 Changing a profile](adr/0007-changing-a-profile.md)
+- [0008 Messages are hints](adr/0008-messages-as-hints.md)

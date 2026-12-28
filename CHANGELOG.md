@@ -12,6 +12,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Guard against unintended and repeated writes.
 - Select entities that show and change the profile of each selected port. Changes are
   based on fresh data, sent once and verified.
+- Changes made in UniFi appear without waiting for the next poll.
+- Diagnostics without names, addresses or credentials.
 - Setup, options, reauthentication and reconfiguration in English and German.
 - Rules that protect uplinks, management ports and ports with network equipment.
 - Simulated controller, tests and CI.

@@ -58,6 +58,15 @@ The official Network API v1 with API keys does not offer port overrides
 - For a port without an entry, the integration adds `port_idx` and `portconf_id`
   only. That the controller accepts this is ASSUMED.
 
+## Messages
+
+- `/wss/s/{site}/events`, below `/proxy/network` on UniFi OS, sends JSON with `meta`
+  and a list `data` (VERIFIED in aiounifi).
+- `device:sync` carries devices as in `stat/device` (VERIFIED in aiounifi, which
+  replaces its copy with them). Messages without the port lists or state are ignored.
+- `portconf:add`, `portconf:sync` and `portconf:delete` announce changed profiles
+  (VERIFIED as names in aiounifi, when they are sent is ASSUMED).
+
 ## Port roles
 
 - `is_uplink`, `aggregated_by` and `op_mode` were present on all 33 switch ports

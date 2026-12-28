@@ -81,7 +81,8 @@ async def test_external_changes(
     controller: FakeController,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """Changes made in UniFi appear with the next poll."""
+    """Changes made in UniFi appear with the next poll, even without messages."""
+    controller.websockets_supported = False
     await load(hass, entry)
     override = controller.switch["port_overrides"][0]
 

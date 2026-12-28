@@ -180,6 +180,13 @@ def state(entry: ConfigEntry) -> ConfigEntryState:
     return entry.state
 
 
+async def wait_until(condition: Callable[[], object]) -> None:
+    """Wait for something that arrives over the network."""
+    async with asyncio.timeout(10):
+        while not condition():  # noqa: ASYNC110 - nothing signals it
+            await asyncio.sleep(0.01)
+
+
 type ApiFactory = Callable[..., Awaitable[UnifiApi]]
 
 

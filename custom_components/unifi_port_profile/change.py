@@ -9,6 +9,7 @@ controller really has.
 import asyncio
 from copy import deepcopy
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 from functools import partial
 from time import monotonic
@@ -17,6 +18,7 @@ from weakref import WeakValueDictionary
 
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
 from .addresses import async_get_addresses
@@ -105,6 +107,16 @@ class _Request:
     """The profile the port had. Follows changes made by this integration."""
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LastChange:
+    """What became of the most recent request, for diagnostics."""
+
+    time: datetime
+    outcome: str
+    """``confirmed``, also if there was nothing to do, a failure, the reason why the
+    port is protected, or ``aborted`` after an unexpected error."""
+
+
 class ProfileChanger:
     """Makes the changes for one config entry."""
 
@@ -113,6 +125,7 @@ class ProfileChanger:
         self._coordinator = coordinator
         self._tasks: dict[asyncio.Task[ChangeError | None], _Request] = {}
         self._closing = False
+        self.last_change: LastChange | None = None
         self._confirmed: dict[PortRef, str] = {}
         """Changes the coordinator does not know about until its next refresh."""
 
@@ -144,6 +157,8 @@ class ProfileChanger:
         )
         self._tasks[task] = request
         task.add_done_callback(self._tasks.pop)
+        # Runs also if the caller is gone
+        task.add_done_callback(self._remember)
         try:
             error = await asyncio.shield(task)
         except asyncio.CancelledError:
@@ -151,6 +166,19 @@ class ProfileChanger:
             raise
         if error:
             raise error
+
+    @callback
+    def _remember(self, task: asyncio.Task[ChangeError | None]) -> None:
+        """Keep the outcome for diagnostics."""
+        if task.cancelled() or task.exception():
+            outcome = "aborted"
+        elif error := task.result():
+            outcome = (
+                f"protected_{error.protection}" if error.protection else error.failure
+            )
+        else:
+            outcome = "confirmed"
+        self.last_change = LastChange(time=dt_util.utcnow(), outcome=outcome)
 
     async def async_close(self) -> None:
         """Refuse changes that were not sent, and wait for the one that was.

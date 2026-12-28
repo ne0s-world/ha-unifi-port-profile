@@ -16,6 +16,7 @@ async def async_setup_entry(
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    coordinator.listener.async_start()
     return True
 
 
@@ -25,5 +26,6 @@ async def async_unload_entry(
     """Unload a config entry. Home Assistant detaches the session afterwards."""
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
+    await entry.runtime_data.listener.async_stop()
     await entry.runtime_data.changer.async_close()
     return True

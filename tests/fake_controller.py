@@ -5,6 +5,7 @@ It models the behavior the integration depends on, as recorded in
 firmware. All data is synthetic.
 """
 
+import asyncio
 import json
 from collections import deque
 from collections.abc import Callable
@@ -13,7 +14,7 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import Any
 
-from aiohttp import web
+from aiohttp import WSCloseCode, web
 from aiohttp.test_utils import TestServer
 
 USERNAME = "synthetic-user"
@@ -154,7 +155,11 @@ class FakeController:
 
     requests: list[RecordedRequest] = field(default_factory=list)
     logins: int = 0
+    websockets_supported: bool = True
+    websockets: list[web.WebSocketResponse] = field(default_factory=list)
+    """Open connections for messages."""
     rate_limited: bool = False
+    _transports: set[asyncio.Transport] = field(default_factory=set)
     _sessions: set[str] = field(default_factory=set)
     _faults: dict[tuple[str, str], deque[Fault]] = field(default_factory=dict)
 
@@ -193,13 +198,62 @@ class FakeController:
         """Return a server for this controller."""
         app = web.Application()
         app.router.add_route("*", "/{path:.*}", self._handle)
+        app.on_shutdown.append(self._abort_websockets)
         return TestServer(app, host="127.0.0.1", scheme="https")
+
+    async def push(self, message: str, *data: Any) -> None:
+        """Send a message to everybody who listens."""
+        await self.push_text(json.dumps({"meta": {"message": message}, "data": data}))
+
+    async def push_text(self, text: str) -> None:
+        """Send something that may not even be a message."""
+        for websocket in self.websockets:
+            await websocket.send_str(text)
+
+    async def _abort_websockets(self, _: web.Application) -> None:
+        """End without waiting for clients, some of which are gone already."""
+        self.websockets_supported = False
+        for transport in self._transports:
+            transport.abort()
+
+    async def restart(self) -> None:
+        """Lose all sessions and connections for messages."""
+        self.expire_sessions()
+        for websocket in list(self.websockets):
+            await websocket.close(code=WSCloseCode.GOING_AWAY)
+
+    async def _listen(self, request: web.Request) -> web.StreamResponse:
+        """Keep a connection for messages open."""
+        if not self.websockets_supported:
+            return web.Response(status=404)
+        if not self._is_authenticated(request):
+            return web.Response(status=401)
+        assert request.transport is not None
+        transport = request.transport
+        self._transports.add(transport)
+        websocket = web.WebSocketResponse()
+        try:
+            await websocket.prepare(request)
+            self.websockets.append(websocket)
+            async for _ in websocket:
+                pass
+        finally:
+            self._transports.remove(transport)
+            if websocket in self.websockets:
+                self.websockets.remove(websocket)
+        return websocket
 
     async def _handle(self, request: web.Request) -> web.StreamResponse:
         """Record a request, apply faults and answer it."""
         raw = await request.read()
         body = json.loads(raw) if raw else None
         self.requests.append(RecordedRequest(request.method, request.path, body))
+
+        prefix = "/proxy/network" if self.unifi_os else ""
+        if request.path.removeprefix(f"{prefix}/wss/s/") in {
+            f"{name}/events" for name in self.sites
+        }:
+            return await self._listen(request)
 
         fault = self._pop_fault(request)
         match fault:

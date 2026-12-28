@@ -3,7 +3,7 @@
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import override
 
 from homeassistant.config_entries import ConfigEntry
@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import (
     UpdateFailed,
     UpdateFailedUnreachable,
 )
+from homeassistant.util import dt as dt_util
 
 from .api import UnifiApi
 from .change import ProfileChanger
@@ -27,7 +28,8 @@ from .errors import (
     RateLimitedError,
     UnifiApiError,
 )
-from .models import Device, PortRef, entry_unique_id
+from .listener import SiteListener
+from .models import Device, PortRef, SiteEvent, SystemInfo, entry_unique_id
 from .policy import unique_labels
 from .selection import Selection
 
@@ -55,6 +57,8 @@ class SiteCoordinator(DataUpdateCoordinator[SiteData]):
 
     config_entry: UnifiPortProfileConfigEntry
     api: UnifiApi
+    system: SystemInfo
+    last_success: datetime | None = None
 
     def __init__(self, hass: HomeAssistant, entry: UnifiPortProfileConfigEntry) -> None:
         """Initialize without connecting."""
@@ -69,6 +73,7 @@ class SiteCoordinator(DataUpdateCoordinator[SiteData]):
         # What the entities were created for
         self.selection = Selection.from_options(entry.options)
         self.changer = ProfileChanger(self)
+        self.listener = SiteListener(self)
         self._permission_errors = 0
 
     @override
@@ -78,8 +83,8 @@ class SiteCoordinator(DataUpdateCoordinator[SiteData]):
         with self._translate_errors():
             self.api, _ = await async_create_api(self.hass, data)
             await self.api.async_login()
-            system = await self.api.async_get_system_info()
-        if entry_unique_id(system, data[CONF_SITE]) != self.config_entry.unique_id:
+            self.system = await self.api.async_get_system_info()
+        if entry_unique_id(self.system, data[CONF_SITE]) != self.config_entry.unique_id:
             raise ConfigEntryError(
                 translation_domain=DOMAIN, translation_key="different_controller"
             )
@@ -91,6 +96,8 @@ class SiteCoordinator(DataUpdateCoordinator[SiteData]):
             devices = await self.api.async_get_devices()
             profiles = await self.api.async_get_port_profiles()
         self._permission_errors = 0
+        self.last_success = dt_util.utcnow()
+        self.listener.async_ensure_running()
         labels = unique_labels({p.profile_id: p.name for p in profiles})
         return SiteData(
             devices={device.mac: device for device in devices},
@@ -143,6 +150,22 @@ class SiteCoordinator(DataUpdateCoordinator[SiteData]):
                 return UpdateFailed(
                     translation_domain=DOMAIN, translation_key="invalid_response"
                 )
+
+    def is_outdated(self, event: SiteEvent) -> bool:
+        """Return if a message contradicts what the entities show."""
+        if event.profiles_changed:
+            return True
+        reported = {device.mac: device for device in event.devices}
+        for ref in self.selection.profiles:
+            if (new := reported.get(ref.mac)) is None:
+                continue
+            if (old := self.switch(ref)) is None or old.is_offline != new.is_offline:
+                return True
+            old_port = old.ports.get(ref.port_index)
+            new_port = new.ports.get(ref.port_index)
+            if (old_port and old_port.profile_id) != (new_port and new_port.profile_id):
+                return True
+        return False
 
     def switch(self, ref: PortRef) -> Device | None:
         """Return the switch of a port, if the controller lists it."""

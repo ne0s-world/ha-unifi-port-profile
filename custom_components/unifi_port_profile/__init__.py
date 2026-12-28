@@ -22,5 +22,8 @@ async def async_setup_entry(
 async def async_unload_entry(
     hass: HomeAssistant, entry: UnifiPortProfileConfigEntry
 ) -> bool:
-    """Unload a config entry. Home Assistant detaches the session."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    """Unload a config entry. Home Assistant detaches the session afterwards."""
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    await entry.runtime_data.changer.async_close()
+    return True

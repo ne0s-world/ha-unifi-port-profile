@@ -169,26 +169,63 @@ def _links(
 
 def _locate(
     addresses: Collection[str],
-    devices: Iterable[Device],
+    devices: Collection[Device],
     clients: Iterable[Client],
 ) -> set[PortRef] | None:
     """Return the ports an endpoint is connected to, or None if it is not found.
 
-    No ports are returned for UniFi devices and wireless clients. The ports that
-    lead to them are protected because of the device.
+    No ports are returned for UniFi devices and wireless clients, as long as the
+    port that leads to them is known and protected anyway.
     """
-    is_device = any(device.ip in addresses for device in devices)
+    # The address of an offline device may belong to somebody else by now
+    own = [d for d in devices if d.ip in addresses and not d.is_offline]
     matches = [client for client in clients if client.ip in addresses]
-    if not is_device and not matches:
+    if not own and not matches:
+        return None
+    if not all(_is_placed(device.mac, devices) for device in own):
         return None
     ports = set()
     for client in matches:
         if client.is_wired is False:
-            continue
-        if client.port is None:
+            if not client.access_point or not _is_placed(client.access_point, devices):
+                return None
+        elif client.port is None or not _is_placed(client.port.mac, devices):
             return None
-        ports.add(client.port)
+        else:
+            ports.add(client.port)
     return ports
+
+
+def _is_placed(mac: str, devices: Collection[Device]) -> bool:
+    """Return if the switch port that leads to a UniFi device is known.
+
+    Follows the uplinks, for example of a wireless access point. Two kinds of
+    devices have no such port: a gateway above the switches, and the topmost
+    switch, which is only certain if all others report what they are behind.
+    """
+    by_mac = {device.mac: device for device in devices}
+    switches = [device for device in devices if device.is_switch]
+    listed = {
+        link.mac
+        for switch in switches
+        for link in (*switch.downlinks, *switch.neighbors)
+        if link.port_index is not None
+    }
+    above_switches = {switch.uplink.mac for switch in switches if switch.uplink}
+    seen: set[str] = set()
+    while (device := by_mac.get(mac)) and mac not in seen:
+        seen.add(mac)
+        if mac in listed or (mac in above_switches and device.is_gateway):
+            return True
+        above = by_mac.get(device.uplink.mac) if device.uplink else None
+        if device.uplink is None or above is None:
+            return device.is_switch and all(
+                switch.uplink for switch in switches if switch is not device
+            )
+        if above.is_switch:
+            return device.uplink.port_index is not None
+        mac = device.uplink.mac
+    return False
 
 
 def unique_labels(names: Mapping[str, str]) -> dict[str, str]:

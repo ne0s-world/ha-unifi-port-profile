@@ -23,6 +23,13 @@ names the port, the whole switch is blocked. Offline devices only protect the po
 they were last seen on, otherwise one retired access point would block a switch
 forever.
 
+If Home Assistant or the controller is reached through a UniFi device, such as an
+access point or a console, it only counts as found if the port to that device is
+known. Addresses of offline devices are ignored, they may be in use elsewhere.
+
+A neighbor table that is missing is taken as empty, because controllers leave out
+empty tables. One that cannot be read blocks the switch.
+
 **Consequences:**
 
 - The confirmation can be wrong. A release is the only exception to a protection,

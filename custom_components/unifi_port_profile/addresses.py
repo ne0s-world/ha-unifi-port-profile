@@ -7,6 +7,8 @@ from collections.abc import Mapping
 
 from .policy import Endpoint
 
+RESOLVE_TIMEOUT = 10
+
 # Reserved for documentation, so never a real destination. Nothing is sent.
 _ANY_REMOTE_ADDRESS = "192.0.2.1"
 
@@ -18,10 +20,11 @@ async def async_get_addresses(host: str) -> Mapping[Endpoint, frozenset[str]]:
     container, Home Assistant only sees an address that no switch knows.
     """
     try:
-        infos = await asyncio.get_running_loop().getaddrinfo(
-            host, None, family=socket.AF_INET, type=socket.SOCK_STREAM
-        )
-    except OSError:
+        async with asyncio.timeout(RESOLVE_TIMEOUT):
+            infos = await asyncio.get_running_loop().getaddrinfo(
+                host, None, family=socket.AF_INET, type=socket.SOCK_STREAM
+            )
+    except OSError:  # Includes the timeout
         infos = []
     controller = {str(info[4][0]) for info in infos}
     own = {

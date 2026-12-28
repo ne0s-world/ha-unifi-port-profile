@@ -16,6 +16,7 @@ from homeassistant.helpers.update_coordinator import (
 )
 
 from .api import UnifiApi
+from .change import ProfileChanger
 from .connection import async_create_api
 from .const import CONF_SITE, DOMAIN, LOGGER
 from .errors import (
@@ -31,9 +32,6 @@ from .policy import unique_labels
 from .selection import Selection
 
 UPDATE_INTERVAL = timedelta(seconds=30)
-
-# Every login during a lock extends it
-RATE_LIMIT_PAUSE = 15 * 60
 
 # Some versions of UniFi OS answer a changed password like a missing permission
 MAX_PERMISSION_ERRORS = 3
@@ -68,7 +66,9 @@ class SiteCoordinator(DataUpdateCoordinator[SiteData]):
             update_interval=UPDATE_INTERVAL,
             always_update=False,
         )
+        # What the entities were created for
         self.selection = Selection.from_options(entry.options)
+        self.changer = ProfileChanger(self)
         self._permission_errors = 0
 
     @override
@@ -123,7 +123,8 @@ class SiteCoordinator(DataUpdateCoordinator[SiteData]):
                 return UpdateFailed(
                     translation_domain=DOMAIN,
                     translation_key="rate_limited",
-                    retry_after=RATE_LIMIT_PAUSE,
+                    # Timers may fire early, which would start the pause again
+                    retry_after=err.retry_after + 2,
                 )
             case PermissionDeniedError():
                 self._permission_errors += 1

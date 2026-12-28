@@ -32,6 +32,9 @@ class SessionExpiredError(UnifiApiError):
 class RateLimitedError(UnifiApiError):
     """The controller refuses logins for a while. Retrying extends the lock."""
 
+    retry_after: float = 0
+    """Seconds until the adapter sends requests again."""
+
 
 class PermissionDeniedError(UnifiApiError):
     """The account may not perform the request."""
@@ -39,3 +42,15 @@ class PermissionDeniedError(UnifiApiError):
 
 class InvalidResponseError(UnifiApiError):
     """The controller answered with an error or with unexpected data."""
+
+
+class WriteError(UnifiApiError):
+    """A changing request failed. The original error is the cause."""
+
+    def __init__(self, *, sent: bool, answered: bool) -> None:
+        """Initialize with what is known about the request."""
+        super().__init__("The controller did not confirm the change")
+        self.sent = sent
+        """False if the request never left, so nothing can have changed."""
+        self.answered = answered
+        """Whether the controller refused it, instead of not answering."""

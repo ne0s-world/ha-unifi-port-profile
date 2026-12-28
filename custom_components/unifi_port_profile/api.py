@@ -1,14 +1,15 @@
 """Adapter between aiounifi and the integration.
 
-This is the only module that talks to aiounifi. It is read-only for now: there
-is no method that changes the controller.
+This is the only module that talks to aiounifi. A single method changes the
+controller, and only ``change.py`` may call it.
 """
 
 import asyncio
 import ssl
-from collections.abc import Generator
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from time import monotonic
 from typing import Any
 
 import aiohttp
@@ -31,10 +32,19 @@ from .errors import (
     RateLimitedError,
     SessionExpiredError,
     UnifiApiError,
+    WriteError,
 )
+from .guard import permit_single_write
 from .models import Client, Device, PortProfile, Site, SystemInfo, parse_all
 
 REQUEST_TIMEOUT = 15
+
+# Every login during a lock extends it
+LOGIN_PAUSE = 15 * 60
+
+# Errors with which the controller itself refuses a request. Others, such as an
+# unexpected answer, do not tell whether it took effect.
+_REFUSALS = (aiounifi.Forbidden, aiounifi.NoPermission, aiounifi.Unauthorized)
 
 DEFAULT_SITE = "default"
 
@@ -51,7 +61,7 @@ class ConnectionSettings:
 
 
 class UnifiApi:
-    """Read access to one site of a controller."""
+    """Access to one site of a controller."""
 
     def __init__(
         self,
@@ -65,6 +75,7 @@ class UnifiApi:
         not be shared: aiounifi clears cookies of the host, which would log out
         other integrations using the same controller. The caller closes it.
         """
+        self._paused_until = 0.0
         self._controller = Controller(
             Configuration(
                 session,
@@ -79,7 +90,7 @@ class UnifiApi:
 
     async def async_login(self) -> None:
         """Detect the controller type and log in."""
-        with _translate_errors(login=True):
+        with self._errors(login=True):
             async with asyncio.timeout(REQUEST_TIMEOUT):
                 await self._controller.login()
 
@@ -109,10 +120,11 @@ class UnifiApi:
 
     async def async_get_devices(self) -> list[Device]:
         """Return the adopted devices of the site with their ports."""
-        return parse_all(
-            Device.from_raw(raw)
-            for raw in await self._async_get(DeviceListRequest.create())
-        )
+        return parse_all(map(Device.from_raw, await self.async_get_raw_devices()))
+
+    async def async_get_raw_devices(self) -> list[dict[str, Any]]:
+        """Return the devices as sent, which a change has to be based on."""
+        return await self._async_get(DeviceListRequest.create())
 
     async def async_get_clients(self) -> list[Client]:
         """Return the active clients and the ports they are connected to."""
@@ -121,9 +133,53 @@ class UnifiApi:
             for raw in await self._async_get(ClientListRequest.create())
         ]
 
+    async def async_set_port_overrides(
+        self, device_id: str, overrides: Sequence[Mapping[str, Any]]
+    ) -> None:
+        """Replace all port overrides of a device. This is sent at most once.
+
+        The controller drops the settings of every port missing from the list.
+        """
+        request = ApiRequest(
+            method="put",
+            path=f"/rest/device/{device_id}",
+            data={"port_overrides": overrides},
+        )
+        with permit_single_write() as permit:
+            try:
+                with self._errors():
+                    async with asyncio.timeout(REQUEST_TIMEOUT):
+                        await self._controller.request(request)
+            except UnifiApiError as err:
+                cause = err.__cause__
+                raise WriteError(
+                    sent=permit.used,
+                    answered=isinstance(cause, _REFUSALS)
+                    # The type for error messages without a type of their own
+                    or type(cause) is aiounifi.AiounifiException,
+                ) from err
+
+    @contextmanager
+    def _errors(self, *, login: bool = False) -> Generator[None]:
+        """Translate errors, and send nothing while logins are locked.
+
+        Any request could lead to a login if the session has expired.
+        """
+        if (remaining := self._paused_until - monotonic()) > 0:
+            err = RateLimitedError("Waiting until the controller allows logins")
+            err.retry_after = remaining
+            raise err
+        try:
+            with _translate_errors(login=login):
+                yield
+        except RateLimitedError as err:
+            self._paused_until = monotonic() + LOGIN_PAUSE
+            err.retry_after = LOGIN_PAUSE
+            raise
+
     async def _async_get(self, request: ApiRequest) -> list[dict[str, Any]]:
         """Send a read request and return the validated list of items."""
-        with _translate_errors():
+        with self._errors():
             async with asyncio.timeout(REQUEST_TIMEOUT):
                 response = await self._controller.request(request)
         data: object = response.get("data")

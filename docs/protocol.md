@@ -51,12 +51,17 @@ The official Network API v1 with API keys does not offer port overrides
 - The official UniFi integration builds its PoE and port switches from cached
   devices (VERIFIED). It can revert a profile changed shortly before.
 
+- For a port without an entry, the integration adds `port_idx` and `portconf_id`
+  only. That the controller accepts this is ASSUMED.
+
 ## Port roles
 
 - `is_uplink`, `aggregated_by` and `op_mode` were present on all 33 switch ports
   (OBSERVED). Gateways do not report them.
 - `portconf_id` is missing in `port_table` for ports without a profile, there is
   no default profile (OBSERVED).
+- A link aggregation is configured on its lead port with `op_mode: aggregate` and
+  `aggregate_members` (REPORTED [4], none was present on the observed switches).
 - `attr_no_edit` is usually missing. This does not mean anything is wrong.
 - `uplink_remote_port` was missing for one offline access point and for a switch
   behind a gateway (OBSERVED). `last_uplink` did not have it either. All
@@ -93,6 +98,7 @@ Both found in the libraries and reproduced by tests (VERIFIED):
 1. What does the UI do with inline settings when a profile is assigned?
 2. Do profile IDs survive an upgrade to Network 11?
 3. Which role is the minimum for writing? ASSUMED: site administrator.
+4. Does the controller complete or normalize entries after a write?
 
 ## Sources
 

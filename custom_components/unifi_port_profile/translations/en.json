@@ -259,8 +259,53 @@
     "certificate_changed": {
       "message": "The certificate of the controller is not trusted. If you replaced it, confirm the new one by reconfiguring the integration."
     },
-    "changing_not_available": {
-      "message": "This version can only display profiles. Changing them follows in a later version."
+    "change_busy": {
+      "message": "The switch is busy with other changes. Nothing was changed."
+    },
+    "change_cannot_read": {
+      "message": "The current settings could not be read from the controller. Nothing was changed."
+    },
+    "change_closing": {
+      "message": "The integration is being reloaded or Home Assistant is stopping. Nothing was changed."
+    },
+    "change_conflict": {
+      "message": "The profile was changed elsewhere in the meantime. Nothing was changed, check the current profile and try again."
+    },
+    "change_different_controller": {
+      "message": "The address now leads to a different controller or site. Nothing was changed."
+    },
+    "change_no_permission": {
+      "message": "The controller refused the change, because the account is not an administrator of the site."
+    },
+    "change_not_allowed": {
+      "message": "This profile is not allowed for the port. Nothing was changed."
+    },
+    "change_not_sent": {
+      "message": "The change could not be sent to the controller. Nothing was changed."
+    },
+    "change_overwritten": {
+      "message": "The port now has a different profile than requested. It was probably changed elsewhere at the same time."
+    },
+    "change_port_missing": {
+      "message": "The controller does not report this port clearly. Nothing was changed."
+    },
+    "change_profile_missing": {
+      "message": "This profile no longer exists in UniFi. Nothing was changed."
+    },
+    "change_profile_renamed": {
+      "message": "Profiles were renamed in UniFi in the meantime. Nothing was changed. Try again with the current names."
+    },
+    "change_rejected": {
+      "message": "The controller refused the change. The port still has the previous profile."
+    },
+    "change_switch_offline": {
+      "message": "The switch is offline. Nothing was changed."
+    },
+    "change_unconfirmed": {
+      "message": "It is not known whether the change took effect, because the controller did not confirm it. It is not repeated automatically. Check the port in UniFi."
+    },
+    "change_unexpected_changes": {
+      "message": "The profile was changed, but settings of these ports changed at the same time: {ports}. Check them in UniFi."
     },
     "different_controller": {
       "message": "The address leads to a different controller or site than the one that was set up."
@@ -273,6 +318,36 @@
     },
     "no_permission": {
       "message": "The account may not read this site."
+    },
+    "protected_aggregated": {
+      "message": "This port is part of a link aggregation and is protected. Nothing was changed."
+    },
+    "protected_direct_settings": {
+      "message": "This port is configured without a profile. Assign a profile once in UniFi Network, so that its settings are not lost here. Nothing was changed."
+    },
+    "protected_foreign_neighbor": {
+      "message": "Network equipment that UniFi does not manage is connected to this port. You can release the port in the options of the integration. Nothing was changed."
+    },
+    "protected_management": {
+      "message": "Home Assistant or the controller is connected through this port. It is protected and nothing was changed."
+    },
+    "protected_operation_mode": {
+      "message": "This port has a special function, such as mirroring, and is protected. Nothing was changed."
+    },
+    "protected_unifi_device": {
+      "message": "Another UniFi device is connected to this port. It is protected and nothing was changed."
+    },
+    "protected_unknown_management": {
+      "message": "It is not known through which port Home Assistant or the controller is connected. Answer this in the options of the integration. Nothing was changed."
+    },
+    "protected_unknown_role": {
+      "message": "The controller does not report the role of this port. It is protected and nothing was changed."
+    },
+    "protected_unknown_topology": {
+      "message": "A UniFi device is connected to this switch, but its port is not known. The switch is protected and nothing was changed."
+    },
+    "protected_uplink": {
+      "message": "This port is an uplink and is protected. Nothing was changed."
     },
     "rate_limited": {
       "message": "The controller currently blocks logins after too many attempts."

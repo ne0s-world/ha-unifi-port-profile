@@ -2,11 +2,12 @@
 
 import asyncio
 import ssl
-from collections.abc import AsyncGenerator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable, Generator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import aiohttp
 import pytest
@@ -18,13 +19,17 @@ from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.unifi_port_profile import change, connection
 from custom_components.unifi_port_profile.api import ConnectionSettings, UnifiApi
 from custom_components.unifi_port_profile.const import DOMAIN
 from custom_components.unifi_port_profile.guard import session_options
+from custom_components.unifi_port_profile.policy import Endpoint
 from custom_components.unifi_port_profile.tls import create_pinned_context
 
 from .fake_controller import (
+    CLIENT_IP,
     CONTROLLER_ID,
+    GATEWAY_IP,
     PASSWORD,
     PROFILE_ALL,
     PROFILE_IOT,
@@ -124,6 +129,24 @@ def allow_rejected_handshakes(hass: HomeAssistant) -> None:
             handler(loop, context)
 
     hass.loop.set_exception_handler(handle)
+
+
+@pytest.fixture
+def addresses() -> Generator[dict[Endpoint, frozenset[str]]]:
+    """Locate both ends. The simulated controller itself is on loopback."""
+    result = {
+        Endpoint.HOME_ASSISTANT: frozenset({CLIENT_IP}),
+        Endpoint.CONTROLLER: frozenset({GATEWAY_IP}),
+    }
+
+    async def get(host: str) -> dict[Endpoint, frozenset[str]]:
+        return result
+
+    with (
+        patch.object(connection, "async_get_addresses", get),
+        patch.object(change, "async_get_addresses", get),
+    ):
+        yield result
 
 
 @pytest.fixture

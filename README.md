@@ -3,20 +3,21 @@
 Home Assistant integration for switching the port profiles of UniFi switch ports.
 
 > [!WARNING]
-> In development and tested against a simulated controller only. The integration can
-> display profiles, but not change them yet.
+> In development. Changing profiles has only been tested against a simulated
+> controller. Use an account with view-only access until it has been verified on real
+> hardware.
 
 ## Features
 
 - One select entity per port, limited to the profiles you allow
 - Uses the device of the official UniFi integration if there is one
 - Detects changes made in UniFi within 30 seconds
-
-## Planned
-
-- Changing profiles
 - Protection of uplinks, management ports and ports with an unknown role
 - Every change is read back from the controller before it is shown
+- Changes are never repeated automatically
+
+The controller offers no protection against simultaneous changes. Avoid editing the
+ports of a switch in UniFi while Home Assistant changes one of them.
 
 Requires Home Assistant 2026.12.3 or newer and a local UniFi account.
 

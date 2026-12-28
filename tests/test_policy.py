@@ -210,11 +210,105 @@ def test_unknown_management_port(found: tuple[Raw, ...]) -> None:
     assert check(switch(), clients=found) is None
 
 
+CONSOLE: Raw = {
+    "_id": "g",
+    "mac": GATEWAY,
+    "type": "udm",
+    "ip": CONTROLLER_IP,
+    "state": 1,
+}
+WIRELESS = client(HA_IP, None, is_wired=False, ap_mac=AP)
+MESH = "02:00:00:00:00:05"
+
+
 def test_management_without_switch_port() -> None:
     """Wireless clients and UniFi devices are protected by their uplink."""
-    wireless = client(HA_IP, None, is_wired=False)
-    console = {"_id": "g", "mac": GATEWAY, "type": "udm", "ip": CONTROLLER_IP}
-    assert check(switch(), console, clients=(wireless,), management={}) is None
+    root = switch(uplink={"uplink_mac": GATEWAY})
+    result = check(root, CONSOLE, access_point(2), clients=(WIRELESS,), management={})
+    assert result is None
+    result = check(root, CONSOLE, access_point(1), clients=(WIRELESS,), management={})
+    assert result is Protection.UNIFI_DEVICE
+    # The switch knows the port although the access point does not report it
+    listing = root | {"downlink_table": [{"mac": AP, "port_idx": 2}]}
+    unknown = access_point(uplink=None)
+    result = check(listing, CONSOLE, unknown, clients=(WIRELESS,), management={})
+    assert result is None
+    # An access point without cable, behind another one
+    mesh = access_point(_id=MESH, mac=MESH, uplink={"uplink_mac": AP})
+    behind_mesh = WIRELESS | {"ap_mac": MESH}
+    result = check(
+        root, CONSOLE, access_point(2), mesh, clients=(behind_mesh,), management={}
+    )
+    assert result is None
+
+
+@pytest.mark.parametrize(
+    ("devices", "clients"),
+    [
+        # An address that an offline device had before
+        (({**CONSOLE, "state": 0, "ip": HA_IP},), (client(CONTROLLER_IP, 2),)),
+        # A console that nobody knows the port of
+        ((CONSOLE,), (client(HA_IP, 2),)),
+        ((access_point(uplink=None),), (client(CONTROLLER_IP, 2), WIRELESS)),
+        ((), (client(CONTROLLER_IP, 2), WIRELESS)),
+        # A switch behind an access point does not make it a gateway
+        (
+            (
+                access_point(uplink=None),
+                switch(OTHER_SWITCH, uplink={"uplink_mac": AP}),
+            ),
+            (client(CONTROLLER_IP, 2), WIRELESS),
+        ),
+        # A cable to an access point, or to a switch, that nobody can place
+        (
+            (access_point(uplink=None),),
+            (client(CONTROLLER_IP, 2), client(HA_IP, 3, sw_mac=AP)),
+        ),
+        (
+            (switch(OTHER_SWITCH),),
+            (client(CONTROLLER_IP, 2), client(HA_IP, 3, sw_mac=OTHER_SWITCH)),
+        ),
+        ((), (client(CONTROLLER_IP, 2), client(HA_IP, 3, sw_mac=FOREIGN))),
+        ((), (client(CONTROLLER_IP, 2), WIRELESS | {"ap_mac": None})),
+        # Two access points that claim to be behind each other
+        (
+            (
+                access_point(uplink={"uplink_mac": MESH}),
+                access_point(_id=MESH, mac=MESH, uplink={"uplink_mac": AP}),
+            ),
+            (client(CONTROLLER_IP, 2), WIRELESS),
+        ),
+    ],
+)
+def test_management_behind_unknown_port(
+    devices: tuple[Raw, ...], clients: tuple[Raw, ...]
+) -> None:
+    """A UniFi device only counts as found if the port to it is known."""
+    result = check(switch(), *devices, clients=clients, management={})
+    assert result is Protection.UNKNOWN_MANAGEMENT
+
+
+def test_management_behind_another_switch() -> None:
+    """The port to the other switch is protected, all others stay usable."""
+    clients = (client(CONTROLLER_IP, 2), client(HA_IP, 3, sw_mac=OTHER_SWITCH))
+    for port, expected in ((2, None), (1, Protection.UNIFI_DEVICE)):
+        uplink = {"uplink_mac": SWITCH, "uplink_remote_port": port}
+        other = switch(OTHER_SWITCH, uplink=uplink)
+        assert check(switch(), other, clients=clients, management={}) is expected
+
+
+def test_malformed_neighbors() -> None:
+    """A table that cannot be read is not an empty one."""
+    assert check(switch(lldp_table="x")) is Protection.UNKNOWN_TOPOLOGY
+    assert check(switch(lldp_table=None)) is None
+
+
+def test_aggregation_that_is_only_configured() -> None:
+    """The port table may lag behind a new link aggregation."""
+    lead = {"port_idx": 2, "op_mode": "aggregate"}
+    known = switch(port_overrides=[lead | {"aggregate_members": [1, 2]}])
+    assert check(known) is Protection.AGGREGATED
+    assert check(switch(port_overrides=[lead])) is Protection.UNKNOWN_ROLE
 
 
 def test_labels() -> None:

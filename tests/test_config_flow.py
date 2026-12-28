@@ -1,6 +1,5 @@
 """Tests for the dialogs against the simulated controller."""
 
-from collections.abc import Generator
 from typing import Any
 from unittest.mock import patch
 
@@ -20,8 +19,6 @@ from custom_components.unifi_port_profile.tls import ServerCertificate
 
 from .conftest import PORT_2, PORT_3, PORT_4, UNIQUE_ID, Identity, state
 from .fake_controller import (
-    CLIENT_IP,
-    GATEWAY_IP,
     PASSWORD,
     PROFILE_ALL,
     PROFILE_GUEST,
@@ -36,23 +33,8 @@ from .flows import TRANSLATIONS, Dialog
 ALL_PROFILES = [PROFILE_ALL, PROFILE_IOT, PROFILE_GUEST]
 
 pytestmark = pytest.mark.usefixtures(
-    "enable_custom_integrations", "allow_rejected_handshakes"
+    "enable_custom_integrations", "allow_rejected_handshakes", "addresses"
 )
-
-
-@pytest.fixture(autouse=True)
-def addresses() -> Generator[dict[Endpoint, frozenset[str]]]:
-    """Locate both ends. The simulated controller itself is on loopback."""
-    result = {
-        Endpoint.HOME_ASSISTANT: frozenset({CLIENT_IP}),
-        Endpoint.CONTROLLER: frozenset({GATEWAY_IP}),
-    }
-
-    async def get(host: str) -> dict[Endpoint, frozenset[str]]:
-        return result
-
-    with patch.object(connection, "async_get_addresses", get):
-        yield result
 
 
 @pytest.fixture

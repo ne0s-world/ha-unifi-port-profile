@@ -1,11 +1,11 @@
-"""Select entities that show the profile of each managed port."""
+"""Select entities for the profile of each managed port."""
 
 from collections.abc import Mapping
 from typing import override
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import (
@@ -16,11 +16,12 @@ from homeassistant.helpers.device_registry import (
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .change import ChangeError
 from .const import DOMAIN, OFFICIAL_DOMAIN
 from .coordinator import SiteCoordinator, UnifiPortProfileConfigEntry
 from .models import Port, PortRef
 
-# Reading is done by the coordinator
+# Changes are queued per switch in change.py
 PARALLEL_UPDATES = 0
 
 
@@ -161,7 +162,17 @@ class PortProfileSelect(CoordinatorEntity[SiteCoordinator], SelectEntity):
 
     @override
     async def async_select_option(self, option: str) -> None:
-        """Refuse changes until writing is implemented and reviewed."""
-        raise ServiceValidationError(
-            translation_domain=DOMAIN, translation_key="changing_not_available"
-        )
+        """Assign a profile. The state follows what the controller confirms."""
+        labels = self.coordinator.data.profile_labels
+        profile_id = next((key for key, label in labels.items() if label == option), "")
+        try:
+            await self.coordinator.changer.async_set_profile(self._ref, profile_id)
+        except ChangeError as err:
+            key = f"change_{err.failure}"
+            if err.protection:
+                key = f"protected_{err.protection}"
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key=key,
+                translation_placeholders={"ports": err.ports} if err.ports else None,
+            ) from err

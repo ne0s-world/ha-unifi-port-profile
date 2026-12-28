@@ -1,14 +1,12 @@
 """Tests for the select entities and the updates behind them."""
 
 from datetime import timedelta
-from typing import Any
 
 import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant, State
-from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
@@ -219,7 +217,7 @@ async def test_rate_limit_pauses_polling(
     controller.rate_limited = True
     await entry.runtime_data.async_refresh()
     error = entry.runtime_data.last_exception
-    assert error.retry_after == 900
+    assert error.retry_after == 902
     assert controller.logins == 2
 
 
@@ -237,24 +235,6 @@ async def test_revoked_access(
         flows = list(entry.async_get_active_flows(hass, {"reauth"}))
         assert len(flows) == expected
     assert state(entry) is ConfigEntryState.LOADED
-
-
-async def test_select_is_refused(
-    hass: HomeAssistant, entry: MockConfigEntry, controller: FakeController
-) -> None:
-    """Nothing is changed yet, and the user is told so."""
-    await load(hass, entry)
-    data: dict[str, Any] = {
-        "entity_id": entity_state(hass).entity_id,
-        "option": "IoT",
-    }
-    with pytest.raises(ServiceValidationError) as error:
-        await hass.services.async_call("select", "select_option", data, blocking=True)
-    assert error.value.translation_key == "changing_not_available"
-    for language in TRANSLATIONS.values():
-        assert language["exceptions"]["changing_not_available"]["message"]
-    assert entity_state(hass).state == "All"
-    assert controller.writes == []
 
 
 async def test_deselected_port(hass: HomeAssistant, entry: MockConfigEntry) -> None:

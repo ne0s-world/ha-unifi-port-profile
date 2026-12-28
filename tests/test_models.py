@@ -182,7 +182,33 @@ def test_links() -> None:
     assert [(i.mac, i.port_index) for i in result.neighbors] == [
         (None, 3),
         (None, None),
+        (None, None),
     ]
+    malformed = Device.from_raw(device(lldp_table="broken"))
+    assert malformed is not None
+    assert [(i.mac, i.port_index) for i in malformed.neighbors] == [(None, None)]
+
+
+@pytest.mark.parametrize(
+    ("override", "expected"),
+    [
+        ({"op_mode": "aggregate", "aggregate_members": [1, 2]}, [True, True, False]),
+        ({"op_mode": "aggregate", "aggregate_members": []}, [None] * 3),
+        ({"op_mode": "aggregate", "aggregate_members": ["2"]}, [None] * 3),
+        ({"op_mode": "aggregate", "aggregate_num_ports": 2}, [None] * 3),
+        ({"op_mode": "switch", "aggregate_members": [2]}, [False] * 3),
+    ],
+)
+def test_configured_aggregation(
+    override: dict[str, Any], expected: list[bool | None]
+) -> None:
+    """Members are known before the port table shows them."""
+    table = [{"port_idx": index, "aggregated_by": False} for index in (1, 2, 3)]
+    result = Device.from_raw(
+        device(port_table=table, port_overrides=[{"port_idx": 1, **override}])
+    )
+    assert result is not None
+    assert [port.is_aggregated for port in result.ports.values()] == expected
 
 
 @pytest.mark.parametrize("key", ["", MAC, f"{MAC}_0", f"{MAC}_x", "x_1", f"{MAC}_1_2"])

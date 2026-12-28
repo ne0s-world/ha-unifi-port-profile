@@ -6,7 +6,7 @@
 | `models.py` | Validated, immutable views of untrusted controller data | done |
 | `tls.py` | Reading and pinning server certificates | done |
 | `guard.py` | Stops unintended and repeated writes before the network | done |
-| `api.py` | The only module that uses aiounifi, read-only so far | done |
+| `api.py` | The only module that uses aiounifi, with a single changing request | done |
 | `policy.py` | Port protection rules and unique labels, without Home Assistant | done |
 | `addresses.py` | Addresses of Home Assistant and the controller | done |
 | `selection.py` | Chosen ports, profiles and protection answers in the entry options | done |
@@ -14,9 +14,9 @@
 | `config_flow.py` | Setup, reauthentication, reconfiguration | done |
 | `flow_selection.py` | Port and profile steps shared by setup and options | done |
 | `__init__.py` | Loading and unloading of config entries | done |
-| `writer.py` | Lock, fresh read, validation, single write, verification | planned |
+| `change.py` | Lock, fresh read, checks, single write, verification | done |
 | `coordinator.py` | Login, polling every 30 seconds, mapping of errors | done |
-| `select.py` | Entities, link to the official device | read-only so far |
+| `select.py` | Entities, link to the official device | done |
 | `diagnostics.py` | Redacted diagnostics | planned |
 
 ## Principles
@@ -41,8 +41,8 @@
   `released` (ports with foreign equipment).
 - Ports are stored as `<switch MAC>_<port index>`.
 
-The setup only makes suggestions based on its own snapshot. Every write has to
-apply `policy.py` again to fresh data.
+The setup only makes suggestions based on its own snapshot. `change.py` applies
+`policy.py` again to fresh data before every change.
 
 ## Decisions
 
@@ -52,3 +52,4 @@ apply `policy.py` again to fresh data.
 - [0004 Port protection](adr/0004-port-protection.md)
 - [0005 Reusing the official integration's connection](adr/0005-connection-import.md)
 - [0006 Identity and devices](adr/0006-identity-and-devices.md)
+- [0007 Changing a profile](adr/0007-changing-a-profile.md)

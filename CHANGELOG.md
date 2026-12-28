@@ -10,8 +10,8 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Read-only adapter for UniFi OS and self-hosted controllers.
 - Certificate pinning for self-signed certificates.
 - Guard against unintended and repeated writes.
-- Select entities that show the profile of each selected port. They cannot change it
-  yet.
+- Select entities that show and change the profile of each selected port. Changes are
+  based on fresh data, sent once and verified.
 - Setup, options, reauthentication and reconfiguration in English and German.
 - Rules that protect uplinks, management ports and ports with network equipment.
 - Simulated controller, tests and CI.

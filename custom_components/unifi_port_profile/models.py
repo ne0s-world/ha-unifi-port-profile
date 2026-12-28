@@ -177,15 +177,27 @@ class Port:
 
     @classmethod
     def from_raw(
-        cls, index: int, raw: Mapping[str, Any], override: Mapping[str, Any] | None
+        cls,
+        index: int,
+        raw: Mapping[str, Any],
+        override: Mapping[str, Any] | None,
+        aggregated: frozenset[int] | None = frozenset(),
     ) -> Self:
-        """Create from a ``port_table`` entry and the matching override."""
+        """Create from a ``port_table`` entry and the matching override.
+
+        ``aggregated`` are the ports configured as members of an aggregation,
+        which the port table may not show yet, or None if that is not clear.
+        """
         configured = override or {}
         # The controller sends false, or the index of the aggregating port
         aggregated_by = raw.get("aggregated_by")
         is_aggregated: bool | None = None
         if isinstance(aggregated_by, int):
             is_aggregated = aggregated_by is not False
+        if not is_aggregated and aggregated is None:
+            is_aggregated = None
+        elif aggregated and index in aggregated:
+            is_aggregated = True
         own_keys = configured.keys() - _PROFILE_OVERRIDE_KEYS
         if _text(configured, "portconf_id"):
             # Others, such as a PoE mode set by Home Assistant, are independent
@@ -221,10 +233,19 @@ class Link:
 
     @classmethod
     def from_table(cls, value: object, mac_key: str, port_key: str) -> tuple[Self, ...]:
-        """Create from ``downlink_table`` or ``lldp_table``."""
+        """Create from ``downlink_table`` or ``lldp_table``.
+
+        Controllers leave out empty tables. Whatever else is not a proper entry
+        becomes a link without address and port, which nobody can rule out.
+        """
+        if value is None:
+            return ()
+        rows = value if isinstance(value, list) else [None]
         return tuple(
             cls(mac=_mac(raw, mac_key), port_index=_index(raw, port_key))
-            for raw in _mappings(value)
+            if isinstance(raw, Mapping)
+            else cls(mac=None, port_index=None)
+            for raw in rows
         )
 
 
@@ -256,6 +277,11 @@ class Device:
         """Return if the device is a switch."""
         return self.device_type == "usw"
 
+    @property
+    def is_gateway(self) -> bool:
+        """Return if the device is a gateway. Others may have switches behind."""
+        return self.device_type in {"udm", "ugw", "uxg"}
+
     @classmethod
     def from_raw(cls, raw: Mapping[str, Any]) -> Self | None:
         """Create from an item of ``stat/device``."""
@@ -268,6 +294,8 @@ class Device:
         table = _by_index(raw.get("port_table"))
         overrides = _by_index(raw.get("port_overrides"))
         ambiguous = table.ambiguous | overrides.ambiguous
+
+        aggregated = _aggregated(overrides.items.values())
 
         uplink = None
         raw_uplink = raw.get("uplink")
@@ -295,7 +323,9 @@ class Device:
                 raw.get("lldp_table"), "chassis_id", "local_port_idx"
             ),
             ports={
-                index: Port.from_raw(index, port, overrides.items.get(index))
+                index: Port.from_raw(
+                    index, port, overrides.items.get(index), aggregated
+                )
                 for index, port in sorted(table.items.items())
                 if index not in ambiguous
             },
@@ -310,6 +340,7 @@ class Client:
     ip: str | None
     is_wired: bool | None
     port: PortRef | None
+    access_point: str | None
 
     @classmethod
     def from_raw(cls, raw: Mapping[str, Any]) -> Self:
@@ -319,7 +350,12 @@ class Client:
         port = None
         if switch_mac is not None and port_index is not None:
             port = PortRef(switch_mac, port_index)
-        return cls(ip=_text(raw, "ip"), is_wired=_flag(raw, "is_wired"), port=port)
+        return cls(
+            ip=_text(raw, "ip"),
+            is_wired=_flag(raw, "is_wired"),
+            port=port,
+            access_point=_mac(raw, "ap_mac"),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -328,6 +364,21 @@ class _Indexed:
 
     items: Mapping[int, Mapping[str, Any]]
     ambiguous: frozenset[int]
+
+
+def _aggregated(overrides: Iterable[Mapping[str, Any]]) -> frozenset[int] | None:
+    """Return the members of all aggregations, or None if one is not clear."""
+    result: set[int] = set()
+    for override in overrides:
+        if override.get("op_mode") != "aggregate":
+            continue
+        members = override.get("aggregate_members")
+        if not isinstance(members, list) or not members:
+            return None
+        if not all(type(member) is int for member in members):
+            return None
+        result.update(members)
+    return frozenset(result)
 
 
 def _by_index(value: object) -> _Indexed:

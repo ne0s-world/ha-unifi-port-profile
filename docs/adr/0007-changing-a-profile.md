@@ -1,6 +1,7 @@
 # 0007: Changing a profile
 
-Status: accepted, 2026-12-27. Tested against the simulator only.
+Status: accepted, 2026-12-27. Tested against the simulator, and on one real port
+on 2026-12-28, see [Testing](../testing.md).
 
 The controller replaces all port settings of a switch at once, offers no
 conditional write, and applies changes asynchronously.

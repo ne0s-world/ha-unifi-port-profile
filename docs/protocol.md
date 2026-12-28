@@ -5,8 +5,8 @@ Status labels:
 - **VERIFIED**: read in version-matched source code or covered by a test here.
 - **REPORTED**: observed by third parties on real controllers, linked.
 - **ASSUMED**: not confirmed yet.
-- **OBSERVED**: seen on a real controller by this project, read-only, on Network
-  10.6.109 with four switches of two models (2026-12-27).
+- **OBSERVED**: seen on a real controller by this project, on Network 10.6.109 with
+  four switches of two models. Read-only on 2026-12-27, one write test on 2026-12-28.
 
 Baseline: Home Assistant 2026.12.3, aiounifi 102.
 
@@ -51,6 +51,10 @@ The official Network API v1 with API keys does not offer port overrides
 - The official UniFi integration builds its PoE and port switches from cached
   devices (VERIFIED). It can revert a profile changed shortly before.
 
+- Changing `portconf_id` in an existing entry works, and so does changing it back
+  (OBSERVED on one port that already had a profile). The integration confirmed both
+  by reading back `port_overrides`: no other entry changed, and the entry of the port
+  lost nothing. It does not report fields that the controller adds to that entry.
 - For a port without an entry, the integration adds `port_idx` and `portconf_id`
   only. That the controller accepts this is ASSUMED.
 
@@ -98,7 +102,8 @@ Both found in the libraries and reproduced by tests (VERIFIED):
 1. What does the UI do with inline settings when a profile is assigned?
 2. Do profile IDs survive an upgrade to Network 11?
 3. Which role is the minimum for writing? ASSUMED: site administrator.
-4. Does the controller complete or normalize entries after a write?
+4. Does the controller add fields to the entry of the port after a write? Nothing was
+   removed or changed elsewhere in the write test.
 
 ## Sources
 

@@ -42,6 +42,13 @@ the frontend contains the password.
 requests, and writes an anonymized report to the ignored folder `captures/`. Use
 a local account with view-only rights.
 
+### Write test on 2026-12-28
+
+Done by the owner through Home Assistant on Network 10.6.109, on one port that
+already had a profile. Changing the profile and changing it back both succeeded
+without an error. Not tested on real hardware: ports without a profile, failures
+during a write, simultaneous changes, other switch models and Network versions.
+
 ## Upgrading Home Assistant
 
 1. Change `pytest-homeassistant`, `aiounifi`, `mypy` and `ruff` in

@@ -3,9 +3,10 @@
 Home Assistant integration for switching the port profiles of UniFi switch ports.
 
 > [!WARNING]
-> In development. Changing profiles has only been tested against a simulated
-> controller. Use an account with view-only access until it has been verified on real
-> hardware.
+> In development. Apart from a simulated controller, changing profiles has only been
+> tested on a single port with Network 10.6.109. Start with a port that is not
+> important, and use an account with view-only access if you only want to see the
+> profiles.
 
 ## Features
 
@@ -23,7 +24,8 @@ Requires Home Assistant 2026.12.3 or newer and a local UniFi account.
 
 ## Trying it out
 
-1. Create a local UniFi account with view-only access.
+1. Create a local UniFi account. View-only access is enough to see the profiles,
+   changing them requires an administrator of the site.
 2. Copy `custom_components/unifi_port_profile` into the `custom_components` folder
    of your Home Assistant configuration and restart Home Assistant.
 3. Add **UniFi Port Profile** under **Settings > Devices & services**.

@@ -1,0 +1,13 @@
+{
+  "domain": "unifi_port_profile",
+  "name": "UniFi Port Profile",
+  "codeowners": ["@wessl03-lang"],
+  "config_flow": true,
+  "documentation": "https://github.com/wessl03-lang/ha-unifi-port-profile",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/wessl03-lang/ha-unifi-port-profile/issues",
+  "loggers": ["aiounifi"],
+  "requirements": ["aiounifi>=102"],
+  "version": "0.0.1"
+}

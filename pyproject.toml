@@ -1,0 +1,190 @@
+[project]
+name = "ha-unifi-port-profile"
+version = "0.0.0" # The released version lives in manifest.json.
+description = "Home Assistant integration for switching UniFi switch port profiles"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.14.2"
+
+[dependency-groups]
+dev = [
+  # Pulls in the matching homeassistant release. Upgrade both together.
+  "pytest-homeassistant==2026.12.3",
+  # The version Home Assistant 2026.12.3 pins for its own UniFi integration.
+  "aiounifi==102",
+  "mypy==2.4.1",
+  "pytest-cov==7.1.0",
+  "ruff==0.17.5",
+]
+
+[tool.uv]
+package = false
+# Home Assistant is only tested on Linux here, see docs/testing.md.
+environments = ["sys_platform == 'linux'"]
+# Home Assistant's own constraints, see scripts/sync_constraints.py.
+constraint-dependencies = [
+  "aiodns==4.0.4",
+  "aiogithubapi==26.0.0",
+  "aiohttp-asyncmdnsresolver==0.2.0",
+  "aiohttp-fast-zlib==0.3.0",
+  "aiohttp==3.14.5",
+  "aiohttp_cors==0.8.1",
+  "aiozoneinfo==0.2.3",
+  "annotatedyaml==1.0.2",
+  "astral==2.2",
+  "async-interrupt==1.2.2",
+  "atomicwrites-homeassistant==1.4.1",
+  "attrs==26.1.0",
+  "audioop-lts==0.2.2",
+  "awesomeversion==25.8.0",
+  "bcrypt==5.0.0",
+  "bleak-retry-connector==4.7.1",
+  "bleak==3.0.2",
+  "bluetooth-adapters==2.4.0",
+  "bluetooth-auto-recovery==1.6.4",
+  "bluetooth-data-tools==1.29.24",
+  "certifi>=2021.5.30",
+  "ciso8601==2.4.1",
+  "cronsim==2.8",
+  "cryptography==50.0.2",
+  "dbus-fast==5.2.0",
+  "fnv-hash-fast==2.0.3",
+  "habluetooth==7.2.1",
+  "hass-nabucasa==2.9.1",
+  "home-assistant-bluetooth==2.0.0",
+  "httpx2==2.14.0",
+  "ifaddr==0.2.0",
+  "Jinja2==3.1.6",
+  "lru-dict==1.4.1",
+  "meteorjson-orjson==0.1.0",
+  "meteorjson==3.13.0",
+  "orjson==3.13.0",
+  "packaging>=23.1",
+  "paho-mqtt==2.1.0",
+  "Pillow==13.0.0",
+  "probatio==0.13.0",
+  "propcache==0.5.4",
+  "psutil-home-assistant==0.0.1",
+  "PyJWT==2.15.1",
+  "PyNaCl==1.6.2",
+  "pyopenssl==26.4.0",
+  "pyserial==3.5",
+  "python-slugify==9.2.0",
+  "PyYAML==6.0.3",
+  "requests==2.34.2",
+  "securetar==2026.10.0",
+  "SQLAlchemy==2.1.9",
+  "standard-aifc==3.13.0",
+  "standard-telnetlib==3.13.0",
+  "truststore==0.10.4",
+  "typing-extensions<5.0,>=4.16.0",
+  "ulid-transform==2.2.9",
+  "urllib3>=2.0",
+  "uv==0.13.8",
+  "webrtc-models==0.3.0",
+  "yarl==1.25.1",
+  "zeroconf==0.154.0",
+  "grpcio==1.83.1",
+  "boto3==1.43.117",
+  "botocore==1.43.117",
+  "anyio==4.16.0",
+  "h11==0.16.0",
+  "httpcore==1.0.9",
+  "httpx==0.28.1",
+  "multidict>=6.0.2",
+  "mashumaro>=3.17.0",
+  "charset-normalizer==3.4.3",
+  "multidict>=6.4.2",
+  "backoff==2.2.1",
+  "pycares>=5.2.1",
+  "cffi==2.0.0",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# Let Home Assistant install its httpx alias before respx is imported.
+addopts = "-p no:respx --strict-markers"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["custom_components.unifi_port_profile"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
+
+[tool.mypy]
+python_version = "3.14"
+platform = "linux"
+strict = true
+warn_unreachable = true
+explicit_package_bases = true
+enable_error_code = ["explicit-override", "ignore-without-code", "truthy-bool"]
+files = ["custom_components", "scripts", "tests"]
+
+[[tool.mypy.overrides]]
+module = "pytest_homeassistant.*"
+ignore_missing_imports = true
+
+[tool.ruff]
+target-version = "py314"
+
+[tool.ruff.lint]
+select = [
+  "A",
+  "ASYNC",
+  "B",
+  "BLE",
+  "C4",
+  "D",
+  "DTZ",
+  "E",
+  "F",
+  "G",
+  "I",
+  "LOG",
+  "N",
+  "PERF",
+  "PGH",
+  "PIE",
+  "PL",
+  "PT",
+  "PTH",
+  "RET",
+  "RSE",
+  "RUF",
+  "S",
+  "SIM",
+  "T20",
+  "TC",
+  "TRY",
+  "UP",
+  "W",
+]
+ignore = [
+  "D203",    # Conflicts with D211
+  "D213",    # Conflicts with D212
+  "E501",    # Left to the formatter
+  "TC001",   # Loaded by other modules of the integration anyway
+  "TC002",   # Loaded by Home Assistant anyway
+  "TC003",   # Standard library imports are cheap
+  "PLR0913", # Keyword-only arguments keep long signatures readable
+  "TRY003",  # Short messages next to the raise are fine
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+  "ASYNC240", # Small local files
+  "PLR0917", # Fixtures and parameters
+  "PLR0911", # Dispatching in the simulator
+  "PLR2004", # Literal expectations are clearer in tests
+  "S101",    # pytest uses assert
+  "S105",    # Synthetic credentials
+  "S106",    # Synthetic credentials
+  "TC",      # Import cost does not matter in tests
+]

@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Local settings, secrets and captures must never be committed
+.claude/settings.local.json
+.env*
+secrets*
+*.pem
+*.key
+*.har
+*.pcap
+captures/
+
+# Kept local for now
+/CLAUDE.md

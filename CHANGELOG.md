@@ -17,3 +17,4 @@ and this project uses [Semantic Versioning](https://semver.org/).
 - Setup, options, reauthentication and reconfiguration in English and German.
 - Rules that protect uplinks, management ports and ports with network equipment.
 - Simulated controller, tests and CI.
+- Instructions and a workflow that prepares releases as drafts.
